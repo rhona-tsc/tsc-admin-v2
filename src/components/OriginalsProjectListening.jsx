@@ -71,7 +71,7 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
     {!references.length && !projectTracks.length && <p className="mt-3 text-sm text-gray-500">No guide, sample or approved recording uploaded yet. Read the <OriginalsSectionLink to="project-brief">brief</OriginalsSectionLink> and check the <OriginalsSectionLink to="project-chat">project chat</OriginalsSectionLink> before you start.</p>}
     {references.map(asset => <ListeningPanel key={asset._id} title={asset.listeningLabel}>
       <p className="mt-2 break-words text-sm text-gray-600">{asset.originalName}</p>
-      {asset.kind !== 'click_track' && <p className="mt-2 text-xs text-amber-800">Reference only — excluded from mix downloads and the final production.</p>}
+      {asset.kind !== 'click_track' && <p className="mt-2 text-xs text-amber-800">Reference only — excluded from the final production. Selected audio guides can be included in private recording mixes.</p>}
       {asset.playbackRanges || asset.mimeType?.startsWith('audio/') ? <OriginalsLayeredPlayer token={token} tracks={[asset]} title={title} allowMixDownload={asset.kind === 'click_track'} /> : <EmbeddedReference token={token} asset={asset} showDownload />}
       {canManage && !asset.reservationId && ['guide_track', 'demo', 'voice_note', 'video_submission'].includes(asset.kind) && <button type="button" onClick={() => { setRemoving(asset); setRemoveError(''); }} className="mt-3 text-sm text-red-700 underline">Remove guide</button>}
     </ListeningPanel>)}
