@@ -9,6 +9,26 @@ test('the rendered mix follows inclusion, solo and level settings',()=>{
  assert.deepEqual(originalAudibleTracks(tracks,{a:{solo:true,volume:0.5},b:{muted:true},c:{volume:0.2}}).map(track=>[track._id,track.volume]),[['a',0.5]]);
  assert.equal(originalAudibleTracks(tracks,{a:{muted:true},b:{muted:true},c:{volume:0}}).length,0);
 });
+test('private recording download includes a selected guide and drums with their actual levels and full ending', async t => {
+ const previous=globalThis.OfflineAudioContext;
+ globalThis.OfflineAudioContext=class {async decodeAudioData(bytes){const data=new Float32Array(bytes);return {duration:data.length/44100,length:data.length,numberOfChannels:1,getChannelData:()=>data};}};
+ t.after(()=>{if(previous===undefined)delete globalThis.OfflineAudioContext;else globalThis.OfflineAudioContext=previous;});
+ const tracks=[{_id:'guide',kind:'guide_track',mimeType:'audio/wav',finalEligible:false},{_id:'drums',kind:'take_stem'}];
+ const selected=originalDownloadTracks(tracks,{guide:{volume:0.5}},{includeReferences:true});
+ assert.deepEqual(selected.map(track=>track._id),['guide','drums']);
+ const samples={guide:new Float32Array([0,0.1,0.1,0.1]),drums:new Float32Array([0,0.2])},loaded=[];
+ const result=await makeOriginalRoughMix({tracks:selected,includeReferences:true,loadAudio:async track=>{loaded.push(track._id);return samples[track._id].buffer;}});
+ const wav=new DataView(await result.blob.arrayBuffer());assert.deepEqual(loaded,['guide','drums']);
+ assert.equal(wav.getUint32(40,true),16);assert.equal(wav.getInt16(44,true),0);
+ assert.ok(Math.abs(wav.getInt16(48,true)-8192)<2);assert.ok(Math.abs(wav.getInt16(52,true)-1638)<2);
+ assert.deepEqual(originalDownloadTracks(tracks,{},{}).map(track=>track._id),['drums']);
+});
+test('private reference exports still follow mute, solo and zero level, and exclude video or attachments', () => {
+ const tracks=[{_id:'guide',kind:'guide_track',mimeType:'audio/wav',finalEligible:false},{_id:'drums',kind:'take_stem'},{_id:'video',kind:'demo',mimeType:'video/mp4'},{_id:'attachment',kind:'chat_attachment',mimeType:'audio/wav'}];
+ const options={includeReferences:true};
+ assert.deepEqual(originalDownloadTracks(tracks,{guide:{solo:true}},options).map(track=>track._id),['guide']);
+ for(const controls of [{muted:true},{volume:0}]) assert.deepEqual(originalDownloadTracks(tracks,{guide:controls},options).map(track=>track._id),['drums']);
+});
 test('partial approvals retain timeline positions and overlapping ranges are not added twice',()=>{
  assert.deepEqual(originalMixRanges({playbackRanges:[{startSeconds:0.5,endSeconds:1.5},{startSeconds:1,endSeconds:2},{startSeconds:3,endSeconds:4}]},35,10),[[5,20],[30,35]]);
 });

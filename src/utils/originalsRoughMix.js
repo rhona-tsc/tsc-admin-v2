@@ -4,8 +4,11 @@ const cancelled = signal => { if (signal?.aborted) throw new DOMException('Cance
 const yieldFrame = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const referenceKinds = new Set(['guide_track', 'demo', 'voice_note', 'video_submission', 'chat_attachment', 'take_mixdown']);
+const recordingReferenceKinds = new Set(['guide_track', 'demo', 'voice_note', 'take_mixdown']);
 // Clicks are optional recording aids, even though they are never release stems.
-export const originalMixdownTracks = tracks => tracks.filter(track => (track.kind === 'take_mixdown' && track.contributionMix) || (!referenceKinds.has(track.kind)
+// Private recording exports may explicitly include audio references. Keep the
+// default eligibility filter for callers that are working with production stems.
+export const originalMixdownTracks = (tracks, { includeReferences = false } = {}) => tracks.filter(track => (includeReferences && recordingReferenceKinds.has(track.kind) && (!track.mimeType || track.mimeType.startsWith('audio/'))) || (track.kind === 'take_mixdown' && track.contributionMix) || (!referenceKinds.has(track.kind)
   && (track.finalEligible !== false || ['click_track', 'temporary_stem'].includes(track.kind))));
 
 export function originalAudibleTracks(tracks, mix = {}) {
@@ -13,7 +16,7 @@ export function originalAudibleTracks(tracks, mix = {}) {
   return tracks.filter(track => !mix[track._id]?.muted && (!solo || mix[track._id]?.solo) && (mix[track._id]?.volume ?? 1) > 0)
     .map(track => ({ ...track, volume: mix[track._id]?.volume ?? 1 }));
 }
-export const originalDownloadTracks = (tracks, mix = {}) => originalMixdownTracks(originalAudibleTracks(tracks, mix));
+export const originalDownloadTracks = (tracks, mix = {}, options = {}) => originalMixdownTracks(originalAudibleTracks(tracks, mix), options);
 
 export function originalMixRanges(track, length, sampleRate) {
   if (!track.playbackRanges) return [[0, length]];
@@ -48,8 +51,8 @@ export function encodeOriginalMixWav(channels, sampleRate = ROUGH_MIX_RATE) {
 // Decode and sum one source at a time to avoid retaining every decoded stem in
 // memory. All files share zero; partial approvals preserve silence outside their
 // ranges. Nothing is trimmed, shifted, uploaded or saved back over an original.
-export async function makeOriginalRoughMix({ tracks, loadAudio, signal, onProgress, minDuration = 0 }) {
-  tracks = originalMixdownTracks(tracks);
+export async function makeOriginalRoughMix({ tracks, loadAudio, signal, onProgress, minDuration = 0, includeReferences = false }) {
+  tracks = originalMixdownTracks(tracks, { includeReferences });
   if (!tracks.length) throw new Error('Select at least one audible stem to mix.');
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!Offline) throw new Error('Audio mixing is unavailable in this browser. Please try a current browser.');

@@ -160,7 +160,7 @@ const OriginalsLayeredPlayer = ({ token, tracks = [], onTimeChange, initialSelec
         />
       </div>;
     })}</div>
-    {allowMixDownload && <OriginalsMixDownload token={token} tracks={activeTracks} mix={mix} duration={Math.max(0, ...originalDownloadTracks(activeTracks, mix).map(track => durations[track._id] || 0))} title={title} />}
+    {allowMixDownload && <OriginalsMixDownload token={token} tracks={activeTracks} mix={mix} duration={Math.max(0, ...originalDownloadTracks(activeTracks, mix, { includeReferences: true }).map(track => durations[track._id] || 0))} title={title} />}
   </div>;
 };
 

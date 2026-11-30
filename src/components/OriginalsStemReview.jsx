@@ -19,7 +19,7 @@ export default function OriginalsStemReview({ token, assetId, confirmed = false,
         const { data } = await originalsRequest(token, { method: 'get', url: `/assets/${assetId}/recording-preview`, signal: controller.signal });
         if (controller.signal.aborted) return;
         setPreview(data);
-        const result = await makeOriginalRoughMix({ tracks: [...data.tracks, data.stem], loadAudio: (track, signal) => loadOriginalAudio(token, track, signal), signal: controller.signal, onProgress: setProgress });
+        const result = await makeOriginalRoughMix({ tracks: [...data.tracks, data.stem], includeReferences: true, loadAudio: (track, signal) => loadOriginalAudio(token, track, signal), signal: controller.signal, onProgress: setProgress });
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(result.blob); setUrl(objectUrl); setProgress('');
       } catch (failure) { if (!controller.signal.aborted) setError(failure.response?.data?.message || failure.message || 'Could not prepare the preview.'); }
