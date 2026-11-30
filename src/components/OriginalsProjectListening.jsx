@@ -1,13 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { originalsRequest } from '../utils/originalsApi';
-import { originalProjectListening } from '../utils/originalsListening';
+import { originalProjectListening, originalRecordingTracks } from '../utils/originalsListening';
 import OriginalsLayeredPlayer from './OriginalsLayeredPlayer';
 import OriginalsSectionLink from './OriginalsSectionLink';
 import OriginalsSubmittedBy from './OriginalsSubmittedBy';
 import OriginalsDialog from './OriginalsDialog';
 import OriginalsTrackDownloads from './OriginalsTrackDownloads';
 
-export function EmbeddedReference({ token, asset, showDownload = false, hideName = false }) {
+export function EmbeddedReference({ token, asset, showDownload = false, hideName = false, downloadOnly = false }) {
   const mediaRef = useRef(null);
   const setMediaRef = useCallback(element => {
     if (!element) mediaRef.current?.pause();
@@ -31,12 +31,12 @@ export function EmbeddedReference({ token, asset, showDownload = false, hideName
   const video = asset.kind === 'video_submission' || asset.mimeType?.startsWith('video/');
   return <div className="mt-3 space-y-2">
     {!hideName && <p className="break-words text-xs text-gray-500">{asset.originalName}</p>}
-    <OriginalsSubmittedBy credit={asset.submittedBy} />
+    {!downloadOnly && <OriginalsSubmittedBy credit={asset.submittedBy} />}
     {error ? <div role="alert" className="text-sm text-red-700">{error}<button type="button" onClick={() => setAttempt(value => value + 1)} className="ml-2 underline">Try again</button></div>
-      : url ? video
+      : url ? downloadOnly ? null : video
         ? <video ref={setMediaRef} aria-label={asset.listeningLabel || asset.originalName} controls playsInline preload="metadata" src={url} onError={() => setError('This video could not be played. Reload its secure link and try again.')} className="max-h-96 w-full rounded-lg bg-black" />
         : asset.mimeType?.startsWith("image/") ? <img src={url} alt={asset.originalName} className="max-h-72 max-w-full rounded object-contain" /> : asset.mimeType && !asset.mimeType.startsWith("audio/") ? <p className="text-sm">This file is ready to download below.</p> : <audio ref={setMediaRef} aria-label={asset.listeningLabel || asset.originalName} controls preload="metadata" src={url} onError={() => setError('This audio could not be played. Reload its secure link and try again.')} className="w-full" />
-        : <p role="status" className="text-sm text-gray-500">Preparing secure playback…</p>}
+        : <p role="status" className="text-sm text-gray-500">{downloadOnly ? 'Preparing secure download…' : 'Preparing secure playback…'}</p>}
     {showDownload && downloadUrl && <a href={downloadUrl} download={asset.originalName} target="_blank" rel="noopener noreferrer" className="inline-block text-sm underline">Download original file</a>}
   </div>;
 }
@@ -64,6 +64,7 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
   };
   const { references, projectTracks } = useMemo(() => originalProjectListening({ assets, submissions }), [assets, submissions]);
   const productionTracks = useMemo(() => originalProjectListening({ assets, submissions, useListeningMixes: false }).projectTracks, [assets, submissions]);
+  const recordingTracks = useMemo(() => originalRecordingTracks({ assets, submissions }, { includeGuideWithApproved: true }), [assets, submissions]);
   return <>
     <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">{projectTracks.some(track => track.kind === 'temporary_stem') ? 'Listen & download the working stems' : projectTracks.length ? 'Listen & download the approved stems' : 'Guidance for the project'}</h2>
     <p className="mt-1 text-sm text-gray-600">Listen to the guide or sample and any approved stems before recording.</p>
@@ -72,7 +73,7 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
     {references.map(asset => <ListeningPanel key={asset._id} title={asset.listeningLabel}>
       <p className="mt-2 break-words text-sm text-gray-600">{asset.originalName}</p>
       {asset.kind !== 'click_track' && <p className="mt-2 text-xs text-amber-800">Reference only — excluded from the final production. Selected audio guides can be included in private recording mixes.</p>}
-      {asset.playbackRanges || asset.mimeType?.startsWith('audio/') ? <OriginalsLayeredPlayer token={token} tracks={[asset]} title={title} allowMixDownload={asset.kind === 'click_track'} /> : <EmbeddedReference token={token} asset={asset} showDownload />}
+      {asset.playbackRanges || asset.mimeType?.startsWith('audio/') ? <><OriginalsLayeredPlayer token={token} tracks={[asset]} title={title} /><EmbeddedReference token={token} asset={asset} showDownload hideName downloadOnly /></> : <EmbeddedReference token={token} asset={asset} showDownload />}
       {canManage && !asset.reservationId && ['guide_track', 'demo', 'voice_note', 'video_submission'].includes(asset.kind) && <button type="button" onClick={() => { setRemoving(asset); setRemoveError(''); }} className="mt-3 text-sm text-red-700 underline">Remove guide</button>}
     </ListeningPanel>)}
     {removing && <OriginalsDialog title="Remove guide recording?" busy={busy} onClose={() => setRemoving(null)}>
@@ -84,8 +85,9 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
     </OriginalsDialog>}
     {projectTracks.some(track => track.kind === 'temporary_stem') && <p className="mt-2 text-sm text-amber-800">Temporary stems are included for recording. Approve replacement recordings for their roles before moving to the final mix.</p>}
     {projectTracks.length > 0 && <div className="mt-4" aria-label="Approved stems">
-      <p className="my-3 text-sm text-gray-600">Adjust the volume of each stem to your preference for your recording, then download the selected stems together as one WAV track. Keep its start point at zero in your recording software.</p>
-      <OriginalsLayeredPlayer token={token} tracks={[...projectTracks, ...references.filter(asset => asset.kind === "click_track")]} initialSelectedIds={projectTracks.map(track => String(track._id))} title={title} />
+      <h3 className="font-semibold">Download a backing track to record against</h3>
+      <p className="my-3 text-sm text-gray-600">The latest audio guide and approved parts are selected together below. Adjust their volumes, or untick anything you do not need, then download the selected mix as one WAV. Keep its start point at zero in your recording software. The click is optional.</p>
+      <OriginalsLayeredPlayer token={token} tracks={recordingTracks} initialSelectedIds={recordingTracks.filter(track => track.kind !== 'click_track').map(track => String(track._id))} title={title} />
       <OriginalsTrackDownloads token={token} tracks={productionTracks} />
     </div>}
   </>;

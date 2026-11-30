@@ -64,11 +64,11 @@ export function originalProjectListening({ assets = [], submissions = [], useLis
 export const trackIsAudibleAt = (track, time) => !track.playbackRanges
   || track.playbackRanges.some(range => time >= range.startSeconds && time < range.endSeconds);
 
-export function originalRecordingTracks(input) {
+export function originalRecordingTracks(input, { includeGuideWithApproved = false } = {}) {
   const { references, projectTracks } = originalProjectListening(input);
   const clicks = references.filter(asset => asset.kind === 'click_track');
   const guides = references.filter(asset => asset.kind === 'guide_track' && asset.mimeType?.startsWith('audio/'));
   const demos = references.filter(asset => asset.kind === 'demo' && asset.mimeType?.startsWith('audio/'));
   const guide = (guides.length ? guides : demos).sort((a, b) => (new Date(a.createdAt || 0) - new Date(b.createdAt || 0)) || String(a._id).localeCompare(String(b._id))).at(-1);
-  return [...projectTracks, ...(!projectTracks.length && guide ? [guide] : []), ...clicks];
+  return [...projectTracks, ...((!projectTracks.length || includeGuideWithApproved) && guide ? [{ ...guide, label: `Guide — ${guide.originalName}` }] : []), ...clicks];
 }

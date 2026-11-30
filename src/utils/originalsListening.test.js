@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { originalDownloadTracks } from './originalsRoughMix.js';
+import { originalRecordingTracks } from './originalsListening.js';
+
+test('a recording backing mix includes the latest audio guide alongside approved drums while production sources stay separate', () => {
+  const assets = [{ _id: 'guide-old', kind: 'guide_track', state: 'active', mimeType: 'audio/wav', createdAt: '2026-11-20' }, { _id: 'guide', originalName: 'Song.wav', kind: 'guide_track', state: 'active', mimeType: 'audio/wav', createdAt: '2026-11-27', finalEligible: false }, { _id: 'video', kind: 'demo', state: 'active', mimeType: 'video/mp4' }, { _id: 'drums', kind: 'take_stem', state: 'active' }, { _id: 'click', kind: 'click_track', state: 'active', mimeType: 'audio/wav' }];
+  const submissions = [{ state: 'accepted', roleName: 'Drums', selectionMode: 'whole_take', selectedTakeId: 'take', takes: [{ _id: 'take', stemAssetId: 'drums' }] }];
+  const backing = originalRecordingTracks({ assets, submissions }, { includeGuideWithApproved: true });
+  assert.deepEqual(backing.map(track => track._id), ['drums', 'guide', 'click']);
+  assert.equal(backing[1].label, 'Guide — Song.wav');
+  assert.deepEqual(originalDownloadTracks(backing, { click: { muted: true } }, { includeReferences: true }).map(track => track._id), ['drums', 'guide']);
+  assert.deepEqual(originalProjectListening({ assets, submissions, useListeningMixes: false }).projectTracks.map(track => track._id), ['drums']);
+  assets[1].state = 'hidden';
+  assert.deepEqual(originalRecordingTracks({ assets, submissions }, { includeGuideWithApproved: true }).map(track => track._id), ['drums', 'guide-old', 'click']);
+});
 
 test('an existing stem assigned as the listening bounce plays once while the individual mics remain downloadable', () => {
   const assets = ['kick', 'snare', 'bounce'].map(_id => ({ _id, state: 'active', kind: 'take_stem' }));
