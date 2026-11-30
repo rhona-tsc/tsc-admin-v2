@@ -1,3 +1,4 @@
+import { bookingAllowsAutomation, usesSeparateDetailsReminder, separateDetailsPreview } from '../utils/bookingAutomationScope.js';
 import { balanceDueISO, balanceReminderISO, BALANCE_PAYMENT_POLICY } from '../utils/balanceDueDate.js';
 import { BIRTHDAY_REVIEW_NUMBER, isBirthdayBooking } from "../utils/birthdayReviewSequence.js";
 import { REVIEW_AUTOMATION_NUMBERS, exclusiveReviewPlan, reviewPlanItems, reviewPlanItem, reviewPlanStopReason, reviewPlanSendISO, reviewPlanTemplate } from "../utils/reviewRequestPlan.js";
@@ -271,6 +272,7 @@ const consolidateAutomationRows = (sourceRows = []) => {
             clientDeadlinePolicy:boardSource.clientDeadlinePolicy,
             clientDeadlineISO:boardSource.clientDeadlineISO,
             reviewRequestPlan: boardSource.reviewRequestPlan,
+            importMetadata: { ...merged.importMetadata, ...boardSource.importMetadata },
             ...(boardSource.reviewRequestPlan ? { review: boardSource.review } : {}),
           }
         : {}),
@@ -770,6 +772,7 @@ const renderTemplate = (template, row, rule, resolveConditions = true) => {
   if (!unified && (row.paymentTermsVersion === BALANCE_PAYMENT_POLICY || row.importMetadata?.separateEventDetailsReminders) && [10,11].includes(Number(rule?.sourceNumber))) {
     effectiveRule = {...effectiveRule, subject: Number(rule.sourceNumber) === 10 ? 'Automated Reminder: Balance Payment Coming Due' : 'Automated Reminder: Balance Payment Due', body: "Hi {{client_first_name}},\n\nJust a gentle reminder that the balance for your booking is due on {{invoice_due_date}}.\n\nPlease find your invoice attached, including the bank transfer details.\n\nIf you have already paid, thank you—please disregard this reminder.\n\nYour completed event sheet and playlists have a separate deadline of {{event_sheet_due_date}}.\n\nFollow This Link to your Event Sheet: {{client_event_sheet_link}}\n\nAny questions, please reply to this email.\n\nWarmest wishes,\nRhona ✨"};
   }
+  if (usesSeparateDetailsReminder(row, rule?.sourceNumber)) effectiveRule = {...effectiveRule, ...separateDetailsPreview(row, rule.sourceNumber)};
   const effectiveTemplate = template === rule?.subject ? effectiveRule.subject
     : template === rule?.body ? effectiveRule.body : template;
   const values = templateValues(row);
@@ -818,7 +821,7 @@ const matchesChoice = (actual, choice) => {
 };
 const sentDeliveryForRule = (rule, row) => {
   const number = Number(rule?.sourceNumber);
-  if ([1, 6, 8, 9].includes(number) && (row?.introEmailSentAt || row?.introEmailMessageId)) {
+  if ([1, 6, 8, 9].includes(number) && (row?.introEmailSentAt || row?.introEmailMessageId || row?.importMetadata?.introAlreadySent)) {
     return {
       sentAt: row.introEmailSentAt || null,
       messageId: row.introEmailMessageId || "",
@@ -840,6 +843,7 @@ const ruleMatchesRow = (
     includeSiteSuppressed = false,
   } = {},
 ) => {
+  if (!bookingAllowsAutomation(row, rule?.sourceNumber)) return false;
   if (!includeDisabled && rule?.enabled === false) return false;
   if(row.clientDeadlinePolicy==='unified-client-deadline-v1' && [14,16,36,37,38].includes(Number(rule?.sourceNumber)))return false;
   if (!includeSiteSuppressed && row?.siteAutomationsEnabled === false) return false;
@@ -851,6 +855,10 @@ const ruleMatchesRow = (
     if (reviewPlanStopReason(row)) return false;
     const plannedISO = reviewPlanSendISO(row, rule.sourceNumber);
     return Boolean(plannedISO) && (!excludePast || plannedISO >= dateOnly(new Date()));
+  }
+  if (usesSeparateDetailsReminder(row, rule?.sourceNumber)) {
+    const due = Number(rule.sourceNumber) === 37 ? automation37SendISO(row) : finalDetailsDueISO(row);
+    return Boolean(due) && (!excludePast || due >= dateOnly(new Date()));
   }
   if (Number(rule?.sourceNumber) === 23 && !text(row?.referralDiscountCode)) return false;
   if (rule?.timing?.strategy === "invoice_due" && !balanceDueISO(row)) {
