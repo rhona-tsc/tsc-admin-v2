@@ -2,11 +2,12 @@ import { OriginalsAiStatus } from './OriginalsAiDeclaration';
 import { useState } from 'react';
 import OriginalsLayeredPlayer from './OriginalsLayeredPlayer';
 import OriginalsTrackDownloads from './OriginalsTrackDownloads';
+import { originalTakeListeningMix } from '../utils/originalsListening';
 
 function TakePreview({ token, take, index, assets, backgroundTracks }) {
   const [open, setOpen] = useState(false);
   const stem = assets.find(asset => String(asset._id) === String(take.stemAssetId));
-  const mix = take.groupedContribution && assets.find(asset => String(asset._id) === String(take.mixdownAssetId) && asset.kind === 'take_mixdown' && asset.state === 'active');
+  const mix = originalTakeListeningMix(take, assets);
   const ids = [...new Set([...(take.stemAssetIds?.length ? take.stemAssetIds : [take.stemAssetId]), take.wetStemAssetId].filter(Boolean).map(String))];
   const stems = ids.map(id => assets.find(asset => String(asset._id) === id && asset.state === 'active')).filter(Boolean);
   const playback = mix ? [{ ...mix, contributionMix: true, label: 'Contribution listening mix' }] : stems.filter(asset => String(asset._id) !== String(take.wetStemAssetId));

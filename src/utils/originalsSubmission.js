@@ -31,7 +31,8 @@ export function originalStemSubmission(submission, assets = []) {
     if (!submission.reservationId) message = 'Reserve a place in the current round to upload your recording.';
     else if (!ids.length || ids.length > 24) message = 'Include between 1 and 24 separate tracks for this contribution.';
     else if (new Set(ids).size !== ids.length || ids.some(id => available.get(String(id))?.kind !== 'take_stem')) message = 'A selected track is unavailable or selected twice.';
-    else if (available.get(String(submission.listeningMixId))?.kind !== 'take_mixdown') message = 'Upload and select a stereo listening mix of your part only.';
+    else if (!['take_mixdown', 'take_stem'].includes(available.get(String(submission.listeningMixId))?.kind)) message = 'Upload or select an existing stereo listening mix of your part only.';
+    else if (ids.map(String).includes(String(submission.listeningMixId))) message = 'Keep the listening mix separate from the individual tracks to avoid doubling the audio.';
     return { ready: !message, message, takes: message ? [] : [{ label: 'Grouped contribution', groupedContribution: true, stemAssetId: ids[0], stemAssetIds: ids, mixdownAssetId: submission.listeningMixId, effects: 'not_specified' }] };
   }
   const draft = { ...submission, mixdownAssetIds: {} };

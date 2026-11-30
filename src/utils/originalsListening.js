@@ -1,6 +1,11 @@
 const idOf = value => String(value?._id || value || '');
 const roleKey = value => String(value || '').trim().toLowerCase();
 const active = asset => asset?._id && (!asset.state || asset.state === 'active');
+// A contributor can reuse a bounce previously uploaded as a regular stem. Its
+// explicit mix assignment, rather than its original upload category, controls
+// playback. Legacy optional mixes may contain a guide and stay separate.
+export const originalTakeListeningMix = (take, assets = []) => take?.groupedContribution && assets.find(asset => active(asset)
+  && idOf(asset._id) === idOf(take.mixdownAssetId) && ['take_mixdown', 'take_stem'].includes(asset.kind));
 const referenceLabels = {
   guide_track: 'Listen to the guide',
   demo: 'Listen to the sample',
@@ -22,8 +27,8 @@ export function originalProjectListening({ assets = [], submissions = [], useLis
   }
   const replacedRoles = new Set();
   const addTake = (submission, take, ranges) => {
-    const mix = useListeningMixes && take?.groupedContribution && available.get(idOf(take?.mixdownAssetId));
-    const useMix = mix && mix.kind === 'take_mixdown';
+    const mix = useListeningMixes && originalTakeListeningMix(take, assets);
+    const useMix = Boolean(mix);
     const asset = useMix ? mix : available.get(idOf(take?.stemAssetId));
     if (!asset || (!useMix && (asset.kind !== 'take_stem' || asset.finalEligible === false))) return;
     replacedRoles.add(roleKey(submission.roleName));
@@ -40,14 +45,14 @@ export function originalProjectListening({ assets = [], submissions = [], useLis
     if (submission.state !== 'accepted' || (submission.category && submission.category !== 'contribution')) continue;
     if (submission.selectionMode === 'whole_take') {
       const take = (submission.takes || []).find(take => idOf(take._id) === idOf(submission.selectedTakeId));
-      if (take) for (const stemAssetId of useListeningMixes && take?.groupedContribution && available.get(idOf(take.mixdownAssetId))?.kind === 'take_mixdown' ? [take.stemAssetId] : take.stemAssetIds?.length ? take.stemAssetIds : [take.stemAssetId]) addTake(submission, { ...take, stemAssetId });
+      if (take) for (const stemAssetId of useListeningMixes && originalTakeListeningMix(take, assets) ? [take.stemAssetId] : take.stemAssetIds?.length ? take.stemAssetIds : [take.stemAssetId]) addTake(submission, { ...take, stemAssetId });
     } else if (submission.selectionMode === 'selected_ranges') {
       for (const take of submission.takes || []) {
         const ranges = (submission.selectedRanges || []).filter(range => idOf(range.takeId) === idOf(take._id)
           && Number.isFinite(range.startSeconds) && Number.isFinite(range.endSeconds)
           && range.startSeconds >= 0 && range.endSeconds > range.startSeconds)
           .map(({ startSeconds, endSeconds }) => ({ startSeconds, endSeconds }));
-        if (ranges.length) for (const stemAssetId of useListeningMixes && take?.groupedContribution && available.get(idOf(take.mixdownAssetId))?.kind === 'take_mixdown' ? [take.stemAssetId] : take.stemAssetIds?.length ? take.stemAssetIds : [take.stemAssetId]) addTake(submission, { ...take, stemAssetId }, ranges);
+        if (ranges.length) for (const stemAssetId of useListeningMixes && originalTakeListeningMix(take, assets) ? [take.stemAssetId] : take.stemAssetIds?.length ? take.stemAssetIds : [take.stemAssetId]) addTake(submission, { ...take, stemAssetId }, ranges);
       }
     }
   }

@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { originalsRequest } from '../utils/originalsApi';
 import { originalStemSubmission } from '../utils/originalsSubmission';
+import { loadOriginalAudio } from '../utils/originalsAudio';
 import { formatOriginalsDeadline } from '../utils/originalsDeadlines';
 import OriginalsRecordingGuide from './OriginalsRecordingGuide';
 import OriginalsAiDeclaration from './OriginalsAiDeclaration';
@@ -69,12 +70,15 @@ export default function OriginalsContributionForm({ token, project, currentRound
   const submittedIds = new Set(submitted ? [submitted, ...(submitted.previousVersions || [])].flatMap(version => [version.outputAssetId, ...(version.takes || []).flatMap(take => [...(take.stemAssetIds || [take.stemAssetId]), take.mixdownAssetId, take.wetStemAssetId])].filter(Boolean).map(idOf)) : []);
   const input = useRef(null);
   const [files, setFiles] = useState([]), [ai, setAi] = useState(false), [working, setWorking] = useState(''), [error, setError] = useState('');
-  const [grouped, setGrouped] = useState(() => submitted ? submitted.takes?.some(take => take.groupedContribution) === true : true);
+  // A legacy submission contains single-file takes too; that must not force a
+  // reopened multi-mic performance back into the four-alternative workflow.
+  const [grouped, setGrouped] = useState(true);
   const [mixFile, setMixFile] = useState(null);
   const mixes = reservation ? visibleAssets.filter(asset => asset.state === 'active' && asset.kind === 'take_mixdown' && idOf(asset.ownerId) === idOf(viewerId) && idOf(asset.reservationId) === idOf(reservation._id)) : [];
+  const mixOptions = [...mixes, ...(!isProduction ? available : [])];
   const [listeningMixId, setListeningMixId] = useState(() => idOf(submitted?.takes?.find(take => take.mixdownAssetId)?.mixdownAssetId || mixes.at(-1)?._id));
   const limit = isProduction ? 1 : grouped ? 24 : 4;
-  const [selected, setSelected] = useState(() => available.slice(0, limit).map(asset => idOf(asset._id)));
+  const [selected, setSelected] = useState(() => available.filter(asset => idOf(asset._id) !== listeningMixId).slice(0, limit).map(asset => idOf(asset._id)));
   const [effects, setEffects] = useState(() => Object.fromEntries((submitted?.takes || []).map(take => [idOf(take.stemAssetId), take.effects === 'with_effects' ? 'with_effects' : 'without_effects']))), [songwriting, setSongwriting] = useState(submitted?.songwritingChoice === 'songwriting_claim'), [notes, setNotes] = useState(submitted?.notes || '');
   const disabled = busy || Boolean(working) || readOnly;
   const draft = { reservationId: idOf(reservation?._id), stemAssetIds: selected, effectsByAssetId: effects, groupedContribution: grouped, listeningMixId };
@@ -106,6 +110,23 @@ export default function OriginalsContributionForm({ token, project, currentRound
       try { if (uploaded.length) { await onRefresh(); if (!isProduction) onReviewAssets(uploaded); } }
       finally { setWorkingState(''); }
     }
+  };
+
+  const chooseMix = async assetId => {
+    if (disabled) return;
+    if (!assetId) { setListeningMixId(''); return; }
+    const asset = mixOptions.find(item => idOf(item._id) === assetId);
+    if (!asset) return;
+    setError(''); setWorkingState('mix-check');
+    try {
+      const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+      if (!Offline) throw new Error('Please use a current browser to check your stereo mix.');
+      const decoded = await new Offline(2, 1, 44100).decodeAudioData(await loadOriginalAudio(token, asset));
+      if (decoded.numberOfChannels !== 2) throw new Error('Choose a stereo bounce for listening. Keep mono microphone tracks in the separate tracks list.');
+      setListeningMixId(assetId);
+      setSelected(value => value.filter(id => id !== assetId));
+    } catch (failure) { setError(failure.message || 'Could not check this listening mix.'); }
+    finally { setWorkingState(''); }
   };
 
   const uploadMix = async () => {
@@ -181,20 +202,20 @@ export default function OriginalsContributionForm({ token, project, currentRound
       {reservation && <>
       {!!available.length && <div className="mt-4">
         <h3 className="text-sm font-semibold">{isProduction ? 'Your uploaded output' : 'Your stems'}</h3>
-        {!isProduction && <p className="mt-1 text-xs text-gray-600">{grouped ? 'Include the separate tracks for one performance, e.g. kick, snare, toms, overheads and room. These stay grouped for approval and are available individually to download. Keep alternative performances out of this group. Include clean/effects details in the filenames or notes.' : 'Include up to four alternative single-file takes. Each can be reviewed and selected separately.'}</p>}
+        {!isProduction && <p className="mt-1 text-xs text-gray-600">{grouped ? 'Include the separate tracks for one performance, e.g. kick, snare, toms, overheads and room. These stay grouped for approval and are available individually to download. Leave full-kit bounces unchecked here and choose one as the listening mix below. Keep alternative performances out of this group. Include clean/effects details in the filenames or notes.' : 'Include up to four alternative single-file takes. Each can be reviewed and selected separately.'}</p>}
         <div role="table" aria-label="Your uploaded recordings" className="mt-3 overflow-hidden rounded-lg border">
           {!isProduction && !grouped && <div role="row" className="hidden grid-cols-[minmax(0,1fr)_14rem_8rem] gap-3 bg-slate-50 px-3 py-2 text-xs font-semibold text-gray-600 sm:grid"><span role="columnheader">File</span><span role="columnheader">Effects?</span><span role="columnheader">Actions</span></div>}
           {available.map(asset => {
             const assetId = idOf(asset._id), included = selected.includes(assetId), reviewed = Boolean(asset.alignmentReview?.reviewedAt);
             return <div role="row" key={assetId} className={`grid min-w-0 gap-3 border-t p-3 first:border-t-0 ${isProduction ? '' : grouped ? 'sm:grid-cols-[minmax(0,1fr)_8rem] sm:items-center' : 'sm:grid-cols-[minmax(0,1fr)_14rem_8rem] sm:items-center'}`}>
-              <div role="cell" className="min-w-0"><label className="flex items-start gap-2 text-sm"><input type={isProduction ? 'radio' : 'checkbox'} name="output-to-submit" aria-label={`Include ${asset.originalName}`} checked={included} disabled={disabled || (!included && !isProduction && selected.length >= limit)} onChange={event => toggle(assetId, event.target.checked)} className="mt-1 shrink-0" /><span className="min-w-0 break-words">{asset.originalName}{submittedIds.has(assetId) && <span className="mt-1 block text-xs text-gray-500">Previously submitted — uncheck to leave out of this revision.</span>}</span></label></div>
+              <div role="cell" className="min-w-0"><label className="flex items-start gap-2 text-sm"><input type={isProduction ? 'radio' : 'checkbox'} name="output-to-submit" aria-label={`Include ${asset.originalName}`} checked={included} disabled={disabled || (grouped && assetId === listeningMixId) || (!included && !isProduction && selected.length >= limit)} onChange={event => toggle(assetId, event.target.checked)} className="mt-1 shrink-0" /><span className="min-w-0 break-words">{asset.originalName}{grouped && assetId === listeningMixId && <span className="mt-1 block text-xs text-gray-500">Used as the listening mix — excluded from the separate tracks.</span>}{submittedIds.has(assetId) && <span className="mt-1 block text-xs text-gray-500">Previously submitted — uncheck to leave out of this revision.</span>}</span></label></div>
               {!isProduction && !grouped && <div role="cell"><fieldset className="min-w-0"><legend className="sr-only">Effects for {asset.originalName}</legend><div className="inline-flex flex-wrap rounded border text-xs">{[['without_effects', 'Without effects'], ['with_effects', 'With effects']].map(([value, label]) => <label key={value} className={`flex cursor-pointer items-center gap-1.5 px-2 py-2 ${((effects[assetId] || 'without_effects') === value) ? 'bg-slate-800 text-white' : 'bg-white text-slate-700'}`}><input type="radio" name={`effects-${assetId}`} value={value} checked={(effects[assetId] || 'without_effects') === value} disabled={disabled} onChange={() => setEffects(current => ({ ...current, [assetId]: value }))} aria-label={`${label}: ${asset.originalName}`} />{label}</label>)}</div></fieldset></div>}
               <div role="cell" className="flex flex-col items-start gap-2">{isProduction ? <details className="text-sm"><summary className="cursor-pointer underline">Listen to your output</summary><EmbeddedReference token={token} asset={asset} hideName /></details> : <>{reviewed && <span className="text-xs font-medium text-emerald-700">Alignment checked ✓</span>}<button type="button" disabled={disabled} onClick={() => onReviewAssets([assetId])} className="text-left text-xs font-medium text-slate-700 underline">{reviewed ? 'Listen with project' : 'Check alignment'}</button></>}{(!submitted || editing) && !submittedIds.has(assetId) && <button type="button" aria-label={`Delete ${asset.originalName}`} disabled={disabled} onClick={() => deleteUpload(assetId)} className="min-h-9 text-xs font-medium text-red-700 underline disabled:opacity-40">{working === `delete:${assetId}` ? 'Deleting…' : 'Delete'}</button>}</div>
             </div>;
           })}
         </div>
       </div>}
-      {!isProduction && grouped && <section className="mt-4 rounded-lg border p-3"><h3 className="text-sm font-semibold">Stereo listening mix — your part only</h3><p className="mt-1 text-xs text-gray-600">Mix the selected tracks together in your recording software. Exclude the guide, other musicians and click. Export stereo from the same start point, including opening silence and the full ending. This mix is used for listening; your separate tracks remain available for production.</p><input aria-label="Choose stereo listening mix" type="file" disabled={disabled} accept="audio/*,.wav,.aiff,.aif,.flac,.m4a" onChange={event => setMixFile(event.target.files?.[0] || null)} className="mt-3 block w-full text-sm" /><button type="button" disabled={disabled || !mixFile} onClick={uploadMix} className="mt-2 rounded border px-3 py-2 text-sm">{working === 'mix-upload' ? 'Checking & uploading…' : 'Upload stereo listening mix'}</button><label className="mt-3 block text-sm">Listening mix for this contribution<select aria-label="Listening mix for this contribution" value={listeningMixId} disabled={disabled} onChange={event => setListeningMixId(event.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Choose an uploaded mix</option>{mixes.map(asset => <option key={asset._id} value={idOf(asset._id)}>{asset.originalName}</option>)}</select></label>{mixes.find(asset => idOf(asset._id) === listeningMixId) && <EmbeddedReference token={token} asset={mixes.find(asset => idOf(asset._id) === listeningMixId)} showDownload />}</section>}
+      {!isProduction && grouped && <section className="mt-4 rounded-lg border p-3"><h3 className="text-sm font-semibold">Stereo listening mix — your part only</h3><p className="mt-1 text-xs text-gray-600">Mix the selected tracks together in your recording software. Exclude the guide, other musicians and click. Export stereo from the same start point, including opening silence and the full ending. This mix is used for listening; your separate tracks remain available for production.</p><input aria-label="Choose stereo listening mix" type="file" disabled={disabled} accept="audio/*,.wav,.aiff,.aif,.flac,.m4a" onChange={event => setMixFile(event.target.files?.[0] || null)} className="mt-3 block w-full text-sm" /><button type="button" disabled={disabled || !mixFile} onClick={uploadMix} className="mt-2 rounded border px-3 py-2 text-sm">{working === 'mix-upload' ? 'Checking & uploading…' : 'Upload stereo listening mix'}</button><label className="mt-3 block text-sm">Listening mix for this contribution — or reuse an uploaded bounce<select aria-label="Listening mix for this contribution" value={listeningMixId} disabled={disabled} onChange={event => chooseMix(event.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Choose an uploaded mix</option>{mixOptions.map(asset => <option key={asset._id} value={idOf(asset._id)}>{asset.originalName}</option>)}</select></label>{mixOptions.find(asset => idOf(asset._id) === listeningMixId) && <EmbeddedReference token={token} asset={mixOptions.find(asset => idOf(asset._id) === listeningMixId)} showDownload />}</section>}
       {!isProduction && <fieldset className="mt-4 rounded-lg border p-3 text-sm"><legend className="px-1 font-semibold">Royalties if your take is accepted</legend><p className="text-xs text-gray-600">Master royalties are included for accepted recordings. <SectionLink to="project-royalties">View the royalty split</SectionLink>.</p><label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={songwriting} disabled={disabled} onChange={event => setSongwriting(event.target.checked)} className="mt-1" /><span>Also request songwriting credit</span></label></fieldset>}
       <label className="mt-4 block text-sm font-medium">Notes for the project owner (optional)<textarea value={notes} disabled={disabled} onChange={event => setNotes(event.target.value)} className="mt-1 w-full rounded border px-3 py-2 font-normal" rows={2} /></label>
       <p id="take-submission-status" role="status" className="mt-3 text-sm text-gray-600">{isProduction ? productionReady ? 'Your output is ready to submit.' : 'Upload your finished output to continue.' : stemSubmission.message || (pendingAlignment.length ? `Check alignment for ${pendingAlignment.length} stem${pendingAlignment.length === 1 ? '' : 's'} before submitting.` : `${selected.length} stem${selected.length === 1 ? '' : 's'} included. Ready to send for review.`)}</p>

@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { originalDownloadTracks } from './originalsRoughMix.js';
 
+test('an existing stem assigned as the listening bounce plays once while the individual mics remain downloadable', () => {
+  const assets = ['kick', 'snare', 'bounce'].map(_id => ({ _id, state: 'active', kind: 'take_stem' }));
+  const take = { _id: 'take', groupedContribution: true, stemAssetId: 'kick', stemAssetIds: ['kick', 'snare'], mixdownAssetId: 'bounce' };
+  const submissions = [{ state: 'accepted', roleName: 'Drums', selectionMode: 'whole_take', selectedTakeId: 'take', takes: [take] }];
+  const result = originalProjectListening({ assets, submissions });
+  assert.deepEqual(result.projectTracks.map(track => track._id), ['bounce']); assert.equal(result.projectTracks[0].contributionMix, true);
+  assert.deepEqual(originalProjectListening({ assets, submissions, useListeningMixes: false }).projectTracks.map(track => track._id), ['kick', 'snare']);
+  take.groupedContribution = false;
+  assert.deepEqual(originalProjectListening({ assets, submissions }).projectTracks.map(track => track._id), ['kick', 'snare']);
+});
+
 test('a grouped approval listens to the mix once and retains every production track and approval range', () => {
   const ids = Array.from({ length: 24 }, (_, index) => `mic${index}`);
   const assets = ids.map(_id => ({ _id, kind: 'take_stem', state: 'active' })).concat({ _id: 'mix', kind: 'take_mixdown', state: 'active', finalEligible: false });

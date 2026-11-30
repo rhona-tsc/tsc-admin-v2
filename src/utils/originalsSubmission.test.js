@@ -17,6 +17,15 @@ const assets = ['one', 'two', 'three', 'wet', 'fifth'].map(id => ({ _id: id, kin
   .concat(['mix1', 'mix2', 'mix3'].map(id => ({ _id: id, kind: 'take_mixdown', state: 'active', reservationId: 'booking' })));
 const submission = { reservationId: 'booking', stemAssetIds: ['one', 'two', 'three'], mixdownAssetIds: { one: 'mix1', two: 'mix2', three: 'mix3' }, wetStemAssetId: '' };
 
+test('a reopened contribution reuses an existing bounce without reuploading or including it as a source', () => {
+  const draft = { reservationId: 'booking', groupedContribution: true, stemAssetIds: ['one', 'two', 'three'], listeningMixId: 'wet' };
+  const result = originalStemSubmission(draft, assets);
+  assert.equal(result.ready, true); assert.equal(result.takes.length, 1);
+  assert.deepEqual(result.takes[0].stemAssetIds, draft.stemAssetIds); assert.equal(result.takes[0].mixdownAssetId, 'wet');
+  assert.equal(originalStemSubmission({ ...draft, stemAssetIds: [...draft.stemAssetIds, 'wet'] }, assets).ready, false);
+  assert.equal(originalStemSubmission(draft, assets.map(asset => asset._id === 'wet' ? { ...asset, reservationId: 'foreign' } : asset)).ready, false);
+});
+
 test('three stems produce three independent reviewable takes with their matching listening mixes', () => {
   assert.equal(originalSubmissionPairsReady(submission, assets), true);
   const takes = originalSubmissionTakes(submission, assets);
