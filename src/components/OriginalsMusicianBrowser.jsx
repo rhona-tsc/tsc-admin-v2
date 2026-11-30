@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { originalsRequest } from '../utils/originalsApi';
 import { cloudinaryImage } from '../utils/cloudinaryImage';
+import { originalRoleInstrumentFilter } from '../utils/originalsInstrumentFilter';
 
 const publicSite = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://thesupremecollective.co.uk').replace(/\/+$/, '');
 const sorted = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b, 'en'));
@@ -17,8 +18,9 @@ export default function OriginalsMusicianBrowser({ token, projectId, initialInst
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
   const haveFilters = useRef(false);
-  const [draft, setDraft] = useState({ q: '', instrument: initialInstrument, genre: '' });
-  const [applied, setApplied] = useState({ q: '', instrument: initialInstrument, genre: '', page: 1 });
+  const defaultInstrument = originalRoleInstrumentFilter(initialInstrument);
+  const [draft, setDraft] = useState({ q: '', instrument: defaultInstrument, genre: '' });
+  const [applied, setApplied] = useState({ q: '', instrument: defaultInstrument, genre: '', page: 1 });
   const [filters, setFilters] = useState({ instruments: [], genres: [] });
   const [results, setResults] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, hasMore: false, hasPrevious: false });
@@ -49,7 +51,7 @@ export default function OriginalsMusicianBrowser({ token, projectId, initialInst
   const changePage = page => { selectRef.current?.(''); setApplied(current => ({ ...current, page })); };
   return <div className="space-y-3" aria-label={ownerLookup ? 'Musicians to invite' : 'Musicians to recommend'}>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm font-medium">Instrument<select aria-label="Filter musicians by instrument" value={draft.instrument} disabled={disabled} onChange={event => changeFilter('instrument', event.target.value)} className="mt-1 w-full min-w-0 rounded border bg-white p-2 font-normal"><option value="">All instruments</option>{sorted([initialInstrument, draft.instrument, ...filters.instruments]).map(instrument => <option key={instrument}>{instrument}</option>)}</select></label>
+      <label className="text-sm font-medium">Instrument<select aria-label="Filter musicians by instrument" value={draft.instrument} disabled={disabled} onChange={event => changeFilter('instrument', event.target.value)} className="mt-1 w-full min-w-0 rounded border bg-white p-2 font-normal"><option value="">All instruments</option>{sorted([defaultInstrument, draft.instrument, ...filters.instruments]).map(instrument => <option key={instrument}>{instrument}</option>)}</select></label>
       <label className="text-sm font-medium">Genre<select aria-label="Filter musicians by genre" value={draft.genre} disabled={disabled} onChange={event => changeFilter('genre', event.target.value)} className="mt-1 w-full min-w-0 rounded border bg-white p-2 font-normal"><option value="">All genres</option>{filters.genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
     </div>
     <div className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm font-medium">{ownerLookup ? 'Name or email (optional)' : 'Name (optional)'}<input aria-label="Musician name" value={draft.q} disabled={disabled} maxLength={80} onChange={event => setDraft(current => ({ ...current, q: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); search(); } }} placeholder="Leave blank to browse everyone matching the filters" className="mt-1 w-full min-w-0 rounded border p-2 font-normal" /></label><button type="button" disabled={disabled || busy} onClick={search} className="rounded border px-3 py-2 text-sm disabled:opacity-40">Search</button></div>
