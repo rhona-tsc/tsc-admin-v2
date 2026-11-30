@@ -12,6 +12,7 @@ import OriginalsMasterRoyaltySplit from "../components/OriginalsMasterRoyaltySpl
 import { plannedMasterShares } from "../utils/originalsRoyalties";
 import { originalsRequest } from "../utils/originalsApi";
 import OriginalsMusicianBrowser from '../components/OriginalsMusicianBrowser';
+import OriginalsInstrumentSelect from '../components/OriginalsInstrumentSelect';
 
 const emptyRole = () => ({ name: "", foundationEligible: false, recordingOrder: "" });
 
@@ -162,14 +163,14 @@ const ListOriginalProject = ({ token }) => {
             <button type="button" disabled={saving || (Boolean(draftProjectId) && !editingId)} onClick={() => setField("requestedRoles", [...form.requestedRoles, emptyRole()])} className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50">+ Add role</button>
           </div>
           <p className="mt-1 text-xs text-gray-500">
-            Optionally number roles in your preferred recording order (1–30). Leave blank if undecided. We will suggest your next numbered role after each approval; you can change it then. TSC can follow this plan if a review is overdue. Mixing and mastering follow as separate final stages.
+            Choose short instrument or role names below. Put performance instructions in the project brief above. Optionally number roles in your preferred recording order (1–30), leaving blanks if undecided. Mixing and mastering follow as separate final stages.
           </p>
           <div className="mt-3 space-y-2">
             {form.requestedRoles.map((role, index) => (
               <div key={index} className="space-y-3 rounded border p-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
 
-                <input disabled={saving || (Boolean(draftProjectId) && !editingId)} value={role.name} onChange={(e) => setRole(index, { name: e.target.value })} placeholder="Guitar, vocals, click track…" className="flex-1 rounded border px-3 py-2" />
+                <OriginalsInstrumentSelect label={`Instrument / role ${index + 1}`} disabled={saving || (Boolean(draftProjectId) && !editingId)} value={role.name} onChange={name => setRole(index, { name })} />
                 <label className="shrink-0 text-xs font-medium">Recording order (optional)<input aria-label={`Recording order for role ${index + 1}`} type="number" min="1" max="30" step="1" value={role.recordingOrder ?? ''} onChange={event => setRole(index, { recordingOrder: event.target.value })} className="mt-1 block w-24 rounded border p-2" placeholder="—" /></label>
                 {["none", "video_demo"].includes(startingMaterial.sourceType) ? (
                   <label className="flex items-center gap-2 text-sm">
