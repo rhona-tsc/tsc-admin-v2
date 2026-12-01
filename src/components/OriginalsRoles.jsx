@@ -6,6 +6,7 @@ import OriginalsRoleTiming from './OriginalsRoleTiming';
 import OriginalsDialog from './OriginalsDialog';
 import OriginalsMusicianBrowser from './OriginalsMusicianBrowser';
 import OriginalsRoleManager from './OriginalsRoleManager';
+import OriginalsReservedPlaces from './OriginalsReservedPlaces';
 import OriginalsReservationAgreement from './OriginalsReservationAgreement';
 import React, { useState } from 'react';
 import { originalsRequest } from '../utils/originalsApi';
@@ -56,6 +57,7 @@ export default function OriginalsRoles({ token, projectId, roles = [], readOnly 
             : <OriginalsRoleStatus role={item} />}
           {item.recordingOrder != null && <p className="mt-1 text-xs text-slate-500">Preferred recording order: {item.recordingOrder}</p>}
           <OriginalsRoleTiming role={item} readOnly={readOnly} />
+          {canManage && !readOnly && <OriginalsReservedPlaces places={item.reservedPlaces} />}
           {preferredPlace && <p className="mt-1 text-xs text-amber-800">Place held for {preferredPlace.assignedDisplayName || 'your preferred musician'} · {preferredPlace.agreementAcceptanceId ? 'waiting for the round to open' : 'awaiting their agreement'}</p>}
           {(item.canReserveAhead || held) && <p className="mt-1 text-xs text-gray-500">{item.canReserveAhead && `${item.advanceCount || 0}/3 advance places reserved`}{held && <span className="block text-emerald-800">Your future place is held.</span>}</p>}
         </div>
