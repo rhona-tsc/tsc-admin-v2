@@ -90,7 +90,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
   const currentRoleOptions = useMemo(() => [...new Set((currentRound?.type === "foundation" ? currentRound.eligibleRoles || [] : [currentRound?.roleName]).filter(role => typeof role === "string" && role.trim()))], [currentRound]);
   const roleName = currentRoleOptions.length === 1 ? currentRoleOptions[0]
     : String(roleSelection.roundId) === String(currentRound?._id) && currentRoleOptions.includes(roleSelection.roleName) ? roleSelection.roleName : "";
-  const recordingTracks = useMemo(() => originalRecordingTracks({ assets: data?.assets || [], submissions: data?.submissions || [] }), [data]);
+  const recordingTracks = useMemo(() => originalRecordingTracks({ assets: data?.assets || [], submissions: data?.submissions || [] }, { includeGuideWithApproved: true }), [data]);
   const isManager = data?.permissions?.canManage === true;
   const canManage = isManager && !participantPreview;
   const remainingRoles = useMemo(() => {
@@ -312,6 +312,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
           return <article key={item._id} className="rounded-lg border p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><b>{item.roleName}</b><span className="ml-2 text-xs text-gray-500">Revision {item.revision || 1}</span><span className="ml-2 text-xs text-gray-500">{item.songwritingChoice.replaceAll("_", " ")}</span></div><span className="rounded bg-gray-100 px-2 py-1 text-xs capitalize">{item.state}</span></div>
             <OriginalsTakePreviews token={token} takes={item.takes} assets={data.assets} backgroundTracks={recordingTracks} />
+            {recordingTracks.some(track => ['guide_track', 'demo'].includes(track.kind)) && <p className="mb-3 text-sm text-gray-600">The guide is included below with the approved parts and this submission. Adjust its volume, or untick it to hear the musicians on their own.</p>}
             <OriginalsLayeredPlayer token={token} tracks={playerTracks(item)} title={data.project.title} onTimeChange={(seconds) => setReviewField(item._id, "cursorSeconds", seconds.toFixed(2))} />
             {item.takes?.some(take => take.wetStemAssetId) && <details className="mt-3 text-sm"><summary className="cursor-pointer">Optional effects versions — reference for the mix</summary><OriginalsLayeredPlayer token={token} tracks={data.assets.filter(asset => item.takes.some(take => String(take.wetStemAssetId) === String(asset._id)))} /></details>}
             <OriginalsRevisionControls token={token} submission={item} reservation={data.reservations.find(place => String(place._id) === String(item.reservationId))} currentRoundId={currentRound?._id} manager ownerId={data.project.ownerId} viewerId={data.viewerId} canModerate={canModerate} disabled={busy} onBusyChange={setBusy} onRefresh={load} />
