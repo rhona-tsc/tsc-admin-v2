@@ -853,7 +853,7 @@ const BOOKING_BOARD_COLUMNS = [
 // One shared width map keeps the sticky heading strip aligned with every
 // editable control in the nested booking rows.
 const BOOKING_BOARD_COLUMN_WIDTHS = [
-  180, 150, 110, 260, 260, 100, 150, 150, 150, 170, 180, 150, 150, 160, 110, 160, 150,
+  180, 150, 150, 260, 260, 100, 150, 150, 150, 170, 180, 150, 150, 160, 110, 160, 150,
   180, 180, 230, 260, 160, 180, 180, 280, 140, 100, 220, 220, 440, 150, 480,
   160, 200, 180, 200, 220, 160,
 ];
@@ -6472,8 +6472,7 @@ export default function BookingBoard() {
                                         <ReadOnlyInput value={bookingRef} />
                                       </td>
                                       {/* Event Sheet */}
-                                      <td className={cellClass}>
-                                        <BookingCancellationPolicyEditor row={r} onSave={onInlineEdit} />
+                                      <td className="px-2 py-2 whitespace-normal align-top">
                                         {r.eventSheetLink ? (
                                           <div className="flex flex-col items-start gap-1">
                                             <a
@@ -6482,7 +6481,7 @@ export default function BookingBoard() {
                                               target="_blank"
                                               rel="noreferrer"
                                             >
-                                              Open
+                                              Open event sheet
                                             </a>
                                             <button
                                               type="button"
@@ -6513,9 +6512,10 @@ export default function BookingBoard() {
                                               );
                                             }}
                                           >
-                                            Open
+                                            Open event sheet
                                           </button>
                                         )}
+                                        <BookingCancellationPolicyEditor row={r} onSave={onInlineEdit} />
                                       </td>
                                       <td className={cellClass}>
                                         <div className="flex items-center gap-2">

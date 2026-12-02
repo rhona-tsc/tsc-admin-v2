@@ -18,7 +18,7 @@ export default function BookingCancellationPolicyEditor({ row, onSave }) {
     } finally { setSaving(false); }
   };
   return <>
-    <button type="button" onClick={show} className="mt-2 text-xs text-blue-600 underline">Musician cancellation terms</button>
+    <button type="button" onClick={show} className="mt-2 block max-w-full whitespace-normal text-left text-xs text-blue-600 underline">Musician cancellation terms</button>
     {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Musician cancellation terms">
       <div className="w-full max-w-xl rounded-xl bg-white p-5 text-left text-sm shadow-xl">
         <h2 className="text-lg font-semibold">Musician cancellation terms</h2>
