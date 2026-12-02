@@ -221,6 +221,7 @@ const DeputyStepOne = ({
     return arr.map((x) => {
       if (typeof x === "string") return { title: "", url: x };
       return {
+        ...x,
         title: typeof x?.title === "string" ? x.title : "",
         url: typeof x?.url === "string" ? x.url : "",
       };
@@ -1149,6 +1150,7 @@ const DeputyStepOne = ({
             }))
           }
           placeholderPrefix="Social post"
+          socialHighlights
         />
       </div>}
 
@@ -1555,7 +1557,15 @@ const describeVideoLink = (raw = "") => {
   return { tone: "amber", text: "We can display this link, but it may need manual review unless it points directly to a video file." };
 };
 
-function SortableVideoLinkList({ links, setLinks, placeholderPrefix, googleDriveOnly = false }) {
+const describeSocialHighlight = (link) => {
+  const validation = describeVideoLink(link.url);
+  if (!validation || validation.tone === "red") return validation;
+  if (link.moderationStatus === "approved") return { tone: "green", text: "Approved social highlight." };
+  if (link.moderationStatus === "rejected") return { tone: "red", text: "Rejected social highlight. Replace the link and save to submit a new post for review." };
+  return { tone: "amber", text: "Pending moderation. Save any changes, then review this highlight in Moderate Deputies." };
+};
+
+function SortableVideoLinkList({ links, setLinks, placeholderPrefix, googleDriveOnly = false, socialHighlights = false }) {
   const dragItem = useRef();
   const dragOverItem = useRef();
 
@@ -1583,6 +1593,9 @@ function SortableVideoLinkList({ links, setLinks, placeholderPrefix, googleDrive
   };
   const handleChange = (idx, field, value) => {
     const updated = [...links];
+    if (socialHighlights && field === "url" && String(value).trim() !== String(updated[idx]?.url || "").trim()) {
+      updated[idx] = { ...updated[idx], moderationStatus: "pending", moderatedAt: null, mediaUrl: "", thumbnailUrl: "", importedAt: null };
+    }
     updated[idx] = { ...updated[idx], [field]: value };
     setLinks(updated);
   };
@@ -1607,7 +1620,7 @@ function SortableVideoLinkList({ links, setLinks, placeholderPrefix, googleDrive
     <div>
       {(links || []).map((link, idx) => {
         const driveError = validateGoogleDriveUrl(link.url);
-        const hint = driveError ? { tone: "red", text: driveError } : describeVideoLink(link.url);
+        const hint = driveError ? { tone: "red", text: driveError } : socialHighlights ? describeSocialHighlight(link) : describeVideoLink(link.url);
         const toneClass = hint?.tone === "red" ? "text-red-700" : hint?.tone === "green" ? "text-green-700" : hint?.tone === "blue" ? "text-blue-700" : "text-amber-700";
         return <div
           key={idx}
