@@ -1560,7 +1560,9 @@ const describeVideoLink = (raw = "") => {
 const describeSocialHighlight = (link) => {
   const validation = describeVideoLink(link.url);
   if (!validation || validation.tone === "red") return validation;
-  if (link.moderationStatus === "approved") return { tone: "green", text: "Approved social highlight." };
+  if (link.moderationStatus === "approved") return link.mediaUrl || link.thumbnailUrl
+    ? { tone: "green", text: "Approved social highlight." }
+    : { tone: "amber", text: "Approved, but the image still needs saving. Open the musician’s review page to finish." };
   if (link.moderationStatus === "rejected") return { tone: "red", text: "Rejected social highlight. Replace the link and save to submit a new post for review." };
   return { tone: "amber", text: "Pending moderation. Save any changes, then review this highlight in Moderate Deputies." };
 };

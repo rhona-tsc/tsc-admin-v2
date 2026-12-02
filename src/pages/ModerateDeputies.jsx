@@ -570,7 +570,6 @@ const ModerateDeputies = ({ token }) => {
           (post) =>
             post?.url &&
             !post?.mediaUrl &&
-            post?.moderationStatus !== "approved" &&
             post?.moderationStatus !== "rejected",
         );
 
@@ -703,7 +702,7 @@ const ModerateDeputies = ({ token }) => {
                   {posts.map((post, index) => (
                     <div key={post?._id || `${post?.url}-${index}`} className="rounded-lg border border-pink-200 bg-pink-50 p-3">
                       <p className="text-sm font-semibold text-pink-950">{post?.title || `Social highlight ${index + 1}`}</p>
-                      <p className="mt-1 text-xs text-pink-800">Instagram highlight awaiting approval</p>
+                      <p className="mt-1 text-xs text-pink-800">{post.moderationStatus === "approved" ? "Approved highlight — image still needs saving" : "Instagram highlight awaiting approval"}</p>
                       <a
                         href={post.url}
                         target="_blank"

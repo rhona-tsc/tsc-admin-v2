@@ -508,31 +508,18 @@ const Musician = () => {
     const posts = Array.isArray(musician?.socialHighlightPostLinks)
       ? musician.socialHighlightPostLinks
       : [];
-    const nextPosts = posts.map((item) =>
-      String(item?._id || "") === String(post?._id || "")
-        ? {
-            ...item,
-            platform: item.platform || "instagram",
-            mediaType: "image",
-            moderationStatus: "approved",
-            moderatedAt: new Date().toISOString(),
-          }
-        : item,
-    );
-
     setVideoActionKey(key);
     try {
-      const res = await axios.patch(
-        `${BACKEND_URL}/api/musician/moderation/deputy/${musician._id}/save`,
-        { socialHighlightPostLinks: nextPosts },
+      const res = await axios.post(
+        `${BACKEND_URL}/api/musician/moderation/deputy/${musician._id}/social-highlights/${post._id}/approve`,
+        {},
         { headers: authHeaders },
       );
       setMusician((current) => ({
         ...current,
-        ...(res.data?.deputy || res.data?.musician || {}),
-        socialHighlightPostLinks: nextPosts,
+        socialHighlightPostLinks: (current.socialHighlightPostLinks || posts).map((item) => String(item?._id) === String(post._id) ? res.data.post : item),
       }));
-      toast.success("Social highlight approved");
+      toast.success("Social highlight image saved and approved");
     } catch (err) {
       toast.error(err?.response?.data?.message || "Could not approve social highlight");
     } finally {
@@ -856,13 +843,13 @@ const Musician = () => {
             </div>
           ) : null}
           {(musician?.socialHighlightPostLinks || []).some(
-            (post) => post?.url && !post?.mediaUrl && post?.moderationStatus !== "approved" && post?.moderationStatus !== "rejected",
+            (post) => post?.url && !post?.mediaUrl && post?.moderationStatus !== "rejected",
           ) ? (
             <div className="mb-5">
-              <h3 className="mb-3 font-semibold text-gray-900">Social highlights awaiting moderation</h3>
+              <h3 className="mb-3 font-semibold text-gray-900">Social highlights awaiting moderation or image import</h3>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {(musician.socialHighlightPostLinks || [])
-                  .filter((post) => post?.url && !post?.mediaUrl && post?.moderationStatus !== "approved" && post?.moderationStatus !== "rejected")
+                  .filter((post) => post?.url && !post?.mediaUrl && post?.moderationStatus !== "rejected")
                   .map((post, index) => {
                     const key = `social-${post?._id || index}`;
                     const snapshotUrl = getInstagramSnapshotUrl(post?.url);
@@ -882,7 +869,7 @@ const Musician = () => {
                             onClick={() => approveSocialHighlight(post, key)}
                             className="mt-3 rounded bg-green-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
                           >
-                            {videoActionKey === key ? "Approving…" : "Approve highlight"}
+                            {videoActionKey === key ? "Saving image…" : "Approve and save highlight image"}
                           </button>
                         </div>
                       </article>
