@@ -1,4 +1,5 @@
 import { balanceExtraFeeSplit } from "../utils/extraFeeSplit.js";
+import BookingWhatsappHandovers from '../components/BookingWhatsappHandovers.jsx';
 // admin/src/pages/BookingBoard.jsx
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import BookingCancellationPolicyEditor from "../components/BookingCancellationPolicyEditor.jsx";
@@ -2139,6 +2140,7 @@ function RoleAllocationCell({ row }) {
           </div>
         );
       }) : null}
+      {isExpanded ? <BookingWhatsappHandovers bookingId={row._id} groupLink={row.whatsappGroupLink} apiBase={API_BASE} authHeaders={buildAuthHeaders}/> : null}
       {isExpanded && allAllocated ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
           <div className="text-xs font-semibold text-emerald-950">
