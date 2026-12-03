@@ -490,10 +490,10 @@ const DeputyStepThree = ({ formData = {}, setFormData = () => {} }) => {
             Individual highlight posts (optional)
           </h3>
           <p className="mt-1 text-sm text-gray-600">
-            Add a public post or reel you would be happy for us to feature as
-            an image-only highlight. Your username and profile link will not be
-            shown. To feature the video itself, submit the original video or a
-            downloadable file link separately in the video section.
+            Add a public video you’re happy for us to copy and feature on your
+            TSC profile. Imported clips are reviewed before publication and play
+            here without social-profile links. If a link cannot be imported,
+            submit the video file in the video section.
           </p>
 
           <div className="mt-4 space-y-3">
