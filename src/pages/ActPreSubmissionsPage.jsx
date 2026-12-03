@@ -1,550 +1,193 @@
-import { cloudinaryImage } from "../utils/cloudinaryImage.js";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { backendUrl } from "../App";
 import { toast } from "react-toastify";
 import CustomToast from "../components/CustomToast";
-import { assets } from "../assets/assets";
+import ActSubmissionVideos from "../components/ActSubmissionVideos";
+import { submissionVideos } from "../utils/actSubmissionVideos.js";
 
-// 🧪 Debug helpers (toggleable)
-const DBG = true;
-const dlog = (...args) => DBG && console.log("🧩[ActPreSubmissionsPage]", ...args);
-const dwarn = (...args) => DBG && console.warn("🧩[ActPreSubmissionsPage]", ...args);
-const derr = (...args) => DBG && console.error("🧩[ActPreSubmissionsPage]", ...args);
-
-const getVideoDetails = (value = "") => {
-  try {
-    const url = new URL(String(value || "").trim());
-    const host = url.hostname.replace(/^www\./, "").toLowerCase();
-
-    if (host === "youtu.be") {
-      const id = url.pathname.split("/").filter(Boolean)[0];
-      return id
-        ? { embedUrl: `https://www.youtube-nocookie.com/embed/${id}`, thumbnailUrl: `https://img.youtube.com/vi/${id}/hqdefault.jpg` }
-        : null;
-    }
-
-    if (host === "youtube.com" || host.endsWith(".youtube.com")) {
-      const parts = url.pathname.split("/").filter(Boolean);
-      const id = url.searchParams.get("v") || (["shorts", "embed"].includes(parts[0]) ? parts[1] : "");
-      return id
-        ? { embedUrl: `https://www.youtube-nocookie.com/embed/${id}`, thumbnailUrl: `https://img.youtube.com/vi/${id}/hqdefault.jpg` }
-        : null;
-    }
-
-    if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
-      const id = url.pathname.split("/").filter(Boolean).find((part) => /^\d+$/.test(part));
-      return id ? { embedUrl: `https://player.vimeo.com/video/${id}`, thumbnailUrl: "" } : null;
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
+const getHeaders = () => {
+  const token = localStorage.getItem("authToken") || localStorage.getItem("token") || "";
+  return { "Cache-Control": "no-cache", Pragma: "no-cache", ...(token ? { Authorization: `Bearer ${token}`, token } : {}) };
 };
+const contactEmail = act => act?.bandLeaderEmail || act?.musicianEmail || "Not provided";
+const createdDate = act => act?.createdAt ? new Date(act.createdAt).toLocaleDateString("en-GB") : "Not recorded";
 
-const ActPreSubmissionPage = () => {
+export default function ActPreSubmissionsPage() {
   const [pendingActs, setPendingActs] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  // ✅ modal state
+  const [loadError, setLoadError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedAct, setSelectedAct] = useState(null);
   const [modalLoading, setModalLoading] = useState(false);
-  const [activeVideoUrl, setActiveVideoUrl] = useState("");
+  const [modalError, setModalError] = useState("");
+  const [activeVideoKey, setActiveVideoKey] = useState("");
   const [updatingSubmission, setUpdatingSubmission] = useState("");
-
-  const getToken = () =>
-    localStorage.getItem("authToken") || localStorage.getItem("token") || "";
-
-  const authHeaders = () => {
-    const token = getToken();
-    dlog("authHeaders", { hasToken: !!token, tokenPrefix: token ? String(token).slice(0, 12) + "…" : "" });
-    return {
-      "Cache-Control": "no-cache",
-      Pragma: "no-cache",
-      ...(token ? { Authorization: `Bearer ${token}`, token } : {}),
-    };
-  };
+  const modalRequest = useRef(0);
+  const modalRef = useRef(null);
 
   const fetchPendingActs = async () => {
+    setLoading(true);
+    setLoadError("");
     try {
-      setLoading(true);
-
-      const url = `${backendUrl}/api/act-pre-submissions/pending?_cb=${Date.now()}`;
-      dlog("fetchPendingActs ->", url);
-
-      const response = await axios.get(url, {
-        withCredentials: true,
-        headers: authHeaders(),
+      const response = await axios.get(`${backendUrl}/api/act-pre-submissions/pending?_cb=${Date.now()}`, {
+        withCredentials: true, headers: getHeaders(),
       });
-      dlog("fetchPendingActs <-", {
-        status: response?.status,
-        success: response?.data?.success,
-        subsLen: Array.isArray(response?.data?.subs) ? response.data.subs.length : null,
-      });
-
-      if (!response.data?.success) {
-        toast(
-          <CustomToast
-            type="error"
-            message={response.data?.message || "Failed to load pending submissions"}
-          />
-        );
-        setPendingActs([]);
-        return;
-      }
-
-      const subsRaw = Array.isArray(response.data.subs) ? response.data.subs : [];
-
-      const pending = subsRaw.filter(
-        (s) => String(s?.status || "").toLowerCase().trim() === "pending"
-      );
-
-      setPendingActs(pending);
-      dlog("fetchPendingActs setPendingActs", {
-        pendingLen: pending.length,
-        sample: pending[0]?._id,
-      });
+      if (!response.data?.success) throw new Error(response.data?.message || "Pending submissions could not be loaded.");
+      setPendingActs((Array.isArray(response.data.subs) ? response.data.subs : [])
+        .filter(act => String(act.status || "").trim().toLowerCase() === "pending"));
     } catch (error) {
-      console.error("❌ fetchPendingActs error:", error?.response?.data || error);
-      toast(
-        <CustomToast type="error" message="Failed to load pending submissions" />
-      );
-      setPendingActs([]);
+      setLoadError(error?.response?.data?.message || error.message || "Pending submissions could not be loaded.");
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ fetch single presubmission for modal
-  const openModal = async (id) => {
-    try {
-      setIsModalOpen(true);
-      setSelectedId(id);
-      setSelectedAct(null);
-      setModalLoading(true);
-      setActiveVideoUrl("");
-
-      // 🔧 Change this if your route differs
-      const fetchOneUrl = `${backendUrl}/api/act-pre-submissions/${id}?_cb=${Date.now()}`;
-      dlog("openModal ->", { id, url: fetchOneUrl });
-
-      const res = await axios.get(fetchOneUrl, {
-        withCredentials: true,
-        headers: authHeaders(),
-      });
-      dlog("openModal <-", {
-        status: res?.status,
-        success: res?.data?.success,
-        keys: res?.data ? Object.keys(res.data) : null,
-      });
-
-      // depending on your API shape:
-      const doc =
-        res.data?.submission ||
-        res.data?.sub ||
-        res.data?.data ||
-        res.data?.presubmission ||
-        res.data;
-      setSelectedAct(doc);
-      dlog("openModal setSelectedAct", {
-        id: doc?._id,
-        status: doc?.status,
-        actName: doc?.actName,
-        bandLeaderEmail: doc?.bandLeaderEmail,
-        musicianEmail: doc?.musicianEmail,
-      });
-    } catch (e) {
-      console.error("❌ openModal error:", e?.response?.data || e);
-      toast(<CustomToast type="error" message="Failed to load submission" />);
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
   const closeModal = () => {
-    dlog("closeModal");
+    modalRequest.current += 1;
     setIsModalOpen(false);
     setSelectedId(null);
     setSelectedAct(null);
     setModalLoading(false);
-    setActiveVideoUrl("");
+    setModalError("");
+    setActiveVideoKey("");
+  };
+
+  const openModal = async id => {
+    const request = ++modalRequest.current;
+    setIsModalOpen(true);
+    setSelectedId(id);
+    setSelectedAct(pendingActs.find(act => act._id === id) || null);
+    setModalLoading(true);
+    setModalError("");
+    setActiveVideoKey("");
+    try {
+      const response = await axios.get(`${backendUrl}/api/act-pre-submissions/${id}?_cb=${Date.now()}`, {
+        withCredentials: true, headers: getHeaders(),
+      });
+      if (request !== modalRequest.current) return;
+      if (response.data?.success === false) throw new Error(response.data.message || "Submission could not be loaded.");
+      const doc = response.data?.submission || response.data?.sub || response.data?.data || response.data?.presubmission || response.data;
+      if (String(doc?._id) !== String(id)) throw new Error("The submission details could not be verified. Please try again.");
+      setSelectedAct(doc);
+    } catch (error) {
+      if (request === modalRequest.current) setModalError(error?.response?.data?.message || error.message || "Submission could not be loaded.");
+    } finally {
+      if (request === modalRequest.current) setModalLoading(false);
+    }
   };
 
   const updateStatus = async (id, action) => {
-    const actionKey = `${id}:${action}`;
     if (updatingSubmission) return;
-    setUpdatingSubmission(actionKey);
+    setUpdatingSubmission(`${id}:${action}`);
     try {
-      const endpoint =
-        action === "approved"
-          ? `${backendUrl}/api/act-pre-submissions/approve/${id}`
-          : `${backendUrl}/api/act-pre-submissions/reject/${id}`;
-      dlog("updateStatus ->", { id, action, endpoint });
-
-      const res = await axios.post(
-        endpoint,
-        {},
-        {
-          withCredentials: true,
-          headers: authHeaders(),
-        }
-      );
-      dlog("updateStatus <-", {
-        status: res?.status,
-        success: res?.data?.success,
-        message: res?.data?.message,
-        subStatus: res?.data?.sub?.status || res?.data?.submission?.status,
-        recipientEmail: res?.data?.recipientEmail,
-        emailSent: res?.data?.emailSent,
+      const endpoint = action === "approved" ? "approve" : "reject";
+      const response = await axios.post(`${backendUrl}/api/act-pre-submissions/${endpoint}/${id}`, {}, {
+        withCredentials: true, headers: getHeaders(),
       });
-
-      if (res.data?.success) {
-        // If backend returned the updated sub, reflect it in the modal immediately
-        const updated = res.data?.sub || res.data?.submission || null;
-        if (updated && String(updated._id) === String(selectedId)) {
-          setSelectedAct(updated);
-          dlog("updateStatus setSelectedAct(updated)", { id: updated._id, status: updated.status });
-        }
-        toast(<CustomToast type="success" message={`Pre Submission ${action}`} />);
-        await fetchPendingActs();
-        closeModal();
-      } else {
-        toast(
-          <CustomToast
-            type="error"
-            message={res.data?.message || "Update failed"}
-          />
-        );
-      }
-    } catch (e) {
-      console.error("❌ updateStatus error:", e?.response?.data || e);
-      toast(
-        <CustomToast
-          type="error"
-          message={e?.response?.data?.message || "Error updating submission status"}
-        />
-      );
+      if (!response.data?.success) throw new Error(response.data?.message || "The submission could not be updated.");
+      toast(<CustomToast type="success" message={`Pre Submission ${action}`} />);
+      setPendingActs(current => current.filter(act => act._id !== id));
+      setActiveVideoKey("");
+      if (String(selectedId) === String(id)) closeModal();
+    } catch (error) {
+      toast(<CustomToast type="error" message={error?.response?.data?.message || error.message || "Error updating submission status"} />);
     } finally {
       setUpdatingSubmission("");
     }
   };
 
-  // state-change visibility debug
-  useEffect(() => {
-    if (!DBG) return;
-    dlog("state", {
-      isModalOpen,
-      selectedId,
-      selectedActId: selectedAct?._id,
-      selectedActStatus: selectedAct?.status,
-      pendingActsLen: pendingActs.length,
-      loading,
-      modalLoading,
-    });
-  }, [isModalOpen, selectedId, selectedAct, pendingActs.length, loading, modalLoading]);
+  useEffect(() => { fetchPendingActs(); }, []);
 
-  // ✅ ESC closes modal
   useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") closeModal();
+    if (!isModalOpen) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    modalRef.current?.querySelector("button")?.focus();
+    const onKeyDown = event => {
+      if (event.key === "Escape") closeModal();
+      if (event.key !== "Tab") return;
+      const controls = [...(modalRef.current?.querySelectorAll('button:not([disabled]), a[href], summary, iframe, video[controls], [tabindex="0"]') || [])];
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
-    if (isModalOpen) window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.isConnected && previousFocus.focus();
+    };
   }, [isModalOpen]);
 
-  useEffect(() => {
-    fetchPendingActs();
-  }, []);
+  const actions = (id, disabled = false) => <div className="flex flex-wrap items-center gap-2">
+    <button type="button" disabled={disabled || Boolean(updatingSubmission)} onClick={() => updateStatus(id, "approved")}
+      className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
+      {updatingSubmission === `${id}:approved` ? "Approving…" : "Approve"}
+    </button>
+    <button type="button" disabled={disabled || Boolean(updatingSubmission)} onClick={() => updateStatus(id, "rejected")}
+      className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+      {updatingSubmission === `${id}:rejected` ? "Rejecting…" : "Reject"}
+    </button>
+  </div>;
 
-  const selectedVideos = [
-    selectedAct?.videoLink1,
-    selectedAct?.videoLink2,
-    selectedAct?.videoLink3,
-  ]
-    .map((url, index) => ({ url: String(url || "").trim(), label: `Video ${index + 1}` }))
-    .filter((video) => video.url);
-
-  return (
-    <div>
-      <h2 className="mb-4 text-lg font-bold">Pending PreSubmissions</h2>
-
-      {loading ? (
-        <div className="space-y-3">
-          {[...Array(3)].map((_, i) => (
-            <div
-              key={i}
-              className="animate-pulse flex items-center justify-between border p-4 rounded bg-white"
-            >
-              <div className="flex gap-4 items-center">
-                <div className="w-20 h-20 bg-gray-200 rounded" />
-                <div>
-                  <div className="h-4 w-40 bg-gray-200 rounded mb-2" />
-                  <div className="h-3 w-24 bg-gray-200 rounded" />
-                </div>
-              </div>
-              <div className="h-4 w-32 bg-gray-200 rounded" />
-            </div>
-          ))}
+  return <div className="space-y-5">
+    <header>
+      <h2 className="text-xl font-bold text-slate-900">Review act pre-submissions</h2>
+      <p className="mt-1 text-sm text-slate-600">Watch each act’s videos here, then review the details and approve or reject.</p>
+      <p className="mt-1 text-xs text-slate-500">Photos are collected at the full act submission stage, after pre-approval.</p>
+      {!loading && !loadError && <p className="mt-2 text-sm font-semibold text-slate-700">{pendingActs.length} pending {pendingActs.length === 1 ? "act" : "acts"}</p>}
+    </header>
+    {loadError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      <p>{loadError}</p><button type="button" onClick={fetchPendingActs} className="mt-2 font-semibold underline">Try again</button>
+    </div>}
+    {loading ? <div className="space-y-4" aria-label="Loading submissions">{[0, 1, 2].map(index => <div key={index} className="animate-pulse space-y-3 rounded-xl border bg-white p-4">
+      <div className="h-5 w-48 rounded bg-slate-200" /><div className="h-36 rounded bg-slate-100" />
+    </div>)}</div> : !loadError && !pendingActs.length ? <p className="rounded-xl border bg-white p-6 text-sm text-slate-600">No pending pre-submissions found.</p> : <div className="space-y-5">
+      {pendingActs.map(act => <article key={act._id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={act.actName || "Act submission"}>
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
+          <div><h3 className="font-semibold text-slate-900">{act.actName || "Unnamed act"}</h3><p className="mt-1 text-xs text-slate-500">{contactEmail(act)}</p></div>
+          <p className="text-xs text-slate-500">Submitted {createdDate(act)} · {submissionVideos(act).length} {submissionVideos(act).length === 1 ? "video" : "videos"}</p>
         </div>
-      ) : pendingActs.length === 0 ? (
-        <p>No pending presubmissions found.</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {pendingActs.map((act) => {
-            const profileSrc = assets.placeholder_image;
-
-            return (
-              <div
-                key={act._id}
-                className="border p-4 flex items-center justify-between rounded shadow-sm bg-white"
-              >
-                <div className="flex gap-4 items-center">
-                  <img
-                    src={cloudinaryImage(profileSrc, 160)}
-                    alt={act.actName || "Act"}
-                    className="w-20 h-20 object-cover rounded"
-                    onError={(e) => {
-                      e.currentTarget.src = assets.placeholder_image;
-                    }}
-                  />
-                  <div>
-                    <p className="font-semibold">{act.actName || "—"}</p>
-                    <p className="text-xs text-gray-500">
-                      {act.bandLeaderEmail || act.musicianEmail || "—"}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-1">
-                      Status: {act.status || "—"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-sm text-gray-600">
-                  <p>
-                    Created At:{" "}
-                    {act.createdAt
-                      ? new Date(act.createdAt).toLocaleDateString()
-                      : "-"}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    className="bg-blue-600 text-white px-4 py-2 rounded text-sm"
-                    onClick={() => openModal(act._id)}
-                  >
-                    View/Edit
-                  </button>
-
-                  <button
-                    className="bg-green-600 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-                    disabled={Boolean(updatingSubmission)}
-                    onClick={() => updateStatus(act._id, "approved")}
-                  >
-                    {updatingSubmission === `${act._id}:approved` ? "Approving…" : "Approve"}
-                  </button>
-                  <button
-                    className="bg-red-600 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-                    disabled={Boolean(updatingSubmission)}
-                    onClick={() => updateStatus(act._id, "rejected")}
-                  >
-                    {updatingSubmission === `${act._id}:rejected` ? "Rejecting…" : "Reject"}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div className={`grid gap-4 p-4 ${submissionVideos(act).length === 1 ? "md:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : ""}`}>
+          <ActSubmissionVideos act={act} scope={`list:${act._id}`} activeVideoKey={activeVideoKey} onPlay={setActiveVideoKey} />
+          {(act.extraInfo || submissionVideos(act).length === 1) && <section className="min-w-0"><h4 className="mb-2 text-xs font-semibold text-slate-500">Notes from the act</h4><p className="line-clamp-6 text-sm leading-6 text-slate-600">{act.extraInfo || "No additional notes supplied."}</p></section>}
         </div>
-      )}
-
-      {/* ✅ MODAL */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4"
-          onMouseDown={(e) => {
-            // click backdrop to close
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <div className="w-full max-w-5xl max-h-[92vh] bg-white rounded-xl shadow-xl overflow-y-auto">
-            {/* header */}
-            <div className="flex items-center justify-between p-4 border-b">
-              <div className="min-w-0">
-                <p className="font-semibold truncate">
-                  {selectedAct?.actName || selectedAct?.name || "PreSubmission"}
-                </p>
-                <p className="text-xs text-gray-500 truncate">
-                  {selectedAct?.bandLeaderEmail ||
-                    selectedAct?.musicianEmail ||
-                    "—"}
-                </p>
-              </div>
-
-              <button
-                className="px-3 py-2 text-sm rounded border hover:bg-gray-50"
-                onClick={closeModal}
-              >
-                Close
-              </button>
-            </div>
-
-            {/* body */}
-            <div className="p-4">
-              {modalLoading ? (
-                <div className="animate-pulse space-y-3">
-                  <div className="h-4 w-1/2 bg-gray-200 rounded" />
-                  <div className="h-4 w-2/3 bg-gray-200 rounded" />
-                  <div className="h-64 w-full bg-gray-200 rounded" />
-                </div>
-              ) : !selectedAct ? (
-                <p className="text-sm text-gray-600">No data loaded.</p>
-              ) : (
-                <div className="space-y-4">
-                  {selectedVideos.length ? (
-                    <section>
-                      <h3 className="mb-3 text-sm font-semibold text-gray-900">Submitted videos</h3>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {selectedVideos.map((video) => {
-                          const details = getVideoDetails(video.url);
-                          const isPlaying = activeVideoUrl === video.url && details?.embedUrl;
-
-                          return (
-                            <article key={`${video.label}-${video.url}`} className="overflow-hidden rounded-lg border bg-white">
-                              {isPlaying ? (
-                                <iframe
-                                  src={`${details.embedUrl}?autoplay=1`}
-                                  title={`${selectedAct?.actName || "Act"} ${video.label}`}
-                                  className="aspect-video w-full bg-black"
-                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                  allowFullScreen
-                                />
-                              ) : details?.thumbnailUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveVideoUrl(video.url)}
-                                  className="group relative block aspect-video w-full overflow-hidden bg-black"
-                                  aria-label={`Play ${video.label}`}
-                                >
-                                  <img src={details.thumbnailUrl} alt="" className="h-full w-full object-cover transition group-hover:scale-105" />
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/20">
-                                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-2xl text-white shadow-lg">▶</span>
-                                  </span>
-                                </button>
-                              ) : details?.embedUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveVideoUrl(video.url)}
-                                  className="flex aspect-video w-full items-center justify-center bg-gray-900 text-sm font-semibold text-white"
-                                >
-                                  ▶ Play {video.label}
-                                </button>
-                              ) : (
-                                <a href={video.url} target="_blank" rel="noreferrer" className="flex aspect-video items-center justify-center bg-gray-100 p-4 text-center text-sm text-blue-700 underline">
-                                  Open {video.label}
-                                </a>
-                              )}
-                              <div className="p-3">
-                                <p className="text-sm font-semibold">{video.label}</p>
-                                <a href={video.url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-blue-700 underline">Open original link</a>
-                              </div>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ) : (
-                    <p className="rounded border bg-gray-50 p-3 text-sm text-gray-500">No video links were supplied.</p>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-1 space-y-2 text-sm">
-                    <div className="border rounded p-3">
-                      <p className="text-xs text-gray-500">Status</p>
-                      <p className="font-medium">{selectedAct?.status || "—"}</p>
-                    </div>
-
-                    <div className="border rounded p-3">
-                      <p className="text-xs text-gray-500">Created</p>
-                      <p className="font-medium">
-                        {selectedAct?.createdAt
-                          ? new Date(selectedAct.createdAt).toLocaleString()
-                          : "—"}
-                      </p>
-                    </div>
-
-                    <div className="border rounded p-3">
-                      <p className="text-xs text-gray-500">ID</p>
-                      <p className="font-mono text-xs break-all">
-                        {selectedAct?._id}
-                      </p>
-                    </div>
-
-                    <div className="flex gap-2 pt-2">
-                      <button
-                        className="bg-green-600 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-                        disabled={Boolean(updatingSubmission)}
-                        onClick={() => updateStatus(selectedId, "approved")}
-                      >
-                        {updatingSubmission === `${selectedId}:approved` ? "Approving…" : "Approve"}
-                      </button>
-                      <button
-                        className="bg-red-600 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-                        disabled={Boolean(updatingSubmission)}
-                        onClick={() => updateStatus(selectedId, "rejected")}
-                      >
-                        {updatingSubmission === `${selectedId}:rejected` ? "Rejecting…" : "Reject"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* JSON preview */}
-                  <div className="md:col-span-2">
-                    <div className="border rounded-lg overflow-hidden">
-                      <div className="px-3 py-2 bg-gray-50 border-b text-xs text-gray-600 flex justify-between">
-                        <span>Submission payload</span>
-                        <button
-                          className="text-xs underline"
-                          onClick={() => {
-                            navigator.clipboard.writeText(
-                              JSON.stringify(selectedAct, null, 2)
-                            );
-                            toast(
-                              <CustomToast
-                                type="success"
-                                message="Copied JSON to clipboard"
-                              />
-                            );
-                          }}
-                        >
-                          Copy JSON
-                        </button>
-                      </div>
-                      <pre className="p-3 text-xs overflow-auto max-h-[60vh] bg-white">
-                        {JSON.stringify(selectedAct, null, 2)}
-                      </pre>
-                    </div>
-                  </div>
-                </div>
-                </div>
-              )}
-            </div>
-
-            {/* footer */}
-            <div className="p-4 border-t flex justify-end gap-2">
-              <button
-                className="px-4 py-2 rounded border hover:bg-gray-50 text-sm"
-                onClick={closeModal}
-              >
-                Close
-              </button>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3">
+          <button type="button" onClick={() => openModal(act._id)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Review details</button>
+          {actions(act._id)}
         </div>
-      )}
-    </div>
-  );
-};
+      </article>)}
+    </div>}
 
-export default ActPreSubmissionPage;
+    {isModalOpen && <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
+      <section ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="act-review-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="min-w-0"><h2 id="act-review-title" className="truncate font-semibold text-slate-900">{selectedAct?.actName || "Act submission"}</h2><p className="mt-1 truncate text-xs text-slate-500">{contactEmail(selectedAct)}</p></div>
+          <button type="button" onClick={closeModal} className="rounded-lg border px-3 py-2 text-sm hover:bg-slate-50">Close</button>
+        </header>
+        <div className="space-y-5 overflow-y-auto p-4">
+          {modalLoading ? <div className="animate-pulse space-y-3" aria-label="Loading submission details"><div className="h-5 w-48 rounded bg-slate-200" /><div className="h-48 rounded bg-slate-100" /></div>
+            : modalError ? <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800"><p>{modalError}</p><button type="button" onClick={() => openModal(selectedId)} className="mt-2 font-semibold underline">Try again</button></div>
+            : selectedAct && <>
+              <section><h3 className="mb-3 text-sm font-semibold text-slate-900">Submitted videos</h3><ActSubmissionVideos act={selectedAct} scope={`details:${selectedId}`} activeVideoKey={activeVideoKey} onPlay={setActiveVideoKey} /></section>
+              <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
+                <div><dt className="text-xs text-slate-500">Submitted by</dt><dd className="mt-1 font-medium">{selectedAct.musicianName || "Not provided"}</dd></div>
+                <div><dt className="text-xs text-slate-500">Band leader / manager</dt><dd className="mt-1 font-medium">{selectedAct.bandLeaderName || selectedAct.musicianName || "Not provided"}</dd></div>
+                <div><dt className="text-xs text-slate-500">Submitted</dt><dd className="mt-1 font-medium">{createdDate(selectedAct)}</dd></div>
+              </dl>
+              <section><h3 className="mb-2 text-sm font-semibold text-slate-900">Notes from the act</h3><p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{selectedAct.extraInfo || "No additional notes supplied."}</p></section>
+              <details className="rounded-lg border border-slate-200"><summary className="cursor-pointer px-3 py-2 text-xs font-medium text-slate-500">Technical submission details</summary><pre className="max-h-64 overflow-auto border-t p-3 text-xs">{JSON.stringify(selectedAct, null, 2)}</pre></details>
+            </>}
+        </div>
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-white px-4 py-3">
+          <span className="text-xs text-slate-500">{selectedAct?.status === "pending" ? "Awaiting your decision" : selectedAct?.status || ""}</span>
+          {actions(selectedId, modalLoading || Boolean(modalError) || !selectedAct || selectedAct.status !== "pending")}
+        </footer>
+      </section>
+    </div>}
+  </div>;
+}
