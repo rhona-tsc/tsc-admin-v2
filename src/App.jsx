@@ -46,6 +46,7 @@ import FinanceVatForecast from "./pages/FinanceVatForecast";
 import FinanceCorporationTaxForecast from "./pages/FinanceCorporationTaxForecast";
 import StripeConnectReturn from "./pages/StripeConnectReturn";
 import FinanceCommandCentre from "./pages/FinanceCommandCentre";
+import MusicianPayments from "./pages/MusicianPayments";
 import Noticeboard from "./pages/Noticeboard";
 import PaymentTracker from "./pages/PaymentTracker";
 import Automations from "./pages/Automations";
@@ -665,6 +666,9 @@ const App = () => {
             )}
             {isAdminAgent && (
               <Route path="/finance/accounts" element={<FinanceAccounts />} />
+            )}
+            {isAdminAgent && (
+              <Route path="/finance/musician-payments" element={<MusicianPayments />} />
             )}
             {isAdminAgent && (
               <Route

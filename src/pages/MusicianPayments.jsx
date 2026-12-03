@@ -1,0 +1,44 @@
+import React, { useEffect, useState } from 'react';
+
+const API = (import.meta.env.VITE_ADMIN_API_BASE || `${import.meta.env.VITE_BACKEND_URL || ''}/api`).replace(/\/$/, '');
+const money = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(pence || 0) / 100);
+const date = iso => iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Needs checking';
+const states = { cancelled: 'Cancelled — excluded', paye: 'PAYE tally only', paye_review: 'PAYE — check allocation or fee', already_paid: 'Payment already recorded', needs_review: 'Needs checking', scheduled: 'Planned', due: 'Planned date reached' };
+
+export default function MusicianPayments() {
+  const [month, setMonth] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit' }).format(new Date()).split('/').reverse().join('-'));
+  const [data, setData] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const abort = new AbortController();
+    setLoading(true); setError(''); setData(null);
+    const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token') || '';
+    fetch(`${API}/finance/musician-payments?month=${encodeURIComponent(month)}`, { headers: { Authorization: `Bearer ${token}`, token }, signal: abort.signal })
+      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.message || 'Could not load payment plan'); return body; })
+      .then(setData).catch(err => { if (err.name !== 'AbortError') setError(err.message); }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [month]);
+  const downloadPayroll = () => {
+    const rows = [['Month', 'Musician', 'Completed gigs', 'Gross fees before payroll deductions', 'Travel expenses for payroll review', 'Future confirmed gig fees', 'Items needing review'], ...(data?.payroll || []).map(row => [row.month, row.name, row.gigs, (row.earnedFeePence / 100).toFixed(2), (row.earnedExpensesPence / 100).toFixed(2), (row.forecastFeePence / 100).toFixed(2), row.needsReview])];
+    const csv = rows.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = `ewan-paye-earnings-${month}.csv`; link.click(); URL.revokeObjectURL(url);
+  };
+  return <main className="w-full p-5 text-gray-800">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold">Musician payments</h1><p className="mt-1 text-sm text-gray-600">Planned post-gig payments and Ewan’s monthly PAYE earnings.</p></div><label className="text-sm font-medium">Gig month<input type="month" value={month} onChange={event => { if (event.target.value) setMonth(event.target.value); }} className="ml-3 rounded border p-2" /></label></div>
+    <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4"><b>Payment setup in progress — no transfers are being sent from this plan</b><p className="mt-1 text-sm">Telleroo account connection, sandbox checks and a payment activation date are required before this can send payments. Existing payment records must be reconciled before any historical gig is included.</p></div>
+    <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Contractor payment rule</h2><p className="mt-2 text-sm">Five calendar days after the gig, at 06:00 London time. The client’s unpaid balance does not delay the musician’s payment. Cancelled gigs are excluded.</p></section>
+      <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Ewan’s PAYE earnings</h2><p className="mt-2 text-sm">Ewan is excluded from contractor transfers, including the existing deputy payout runner. Completed, confirmed gigs feed the monthly gross-fee tally. Travel is separate. PAYE deductions and payroll payment are handled by payroll.</p></section>
+      <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Unpaid client balance</h2><p className="mt-2 text-sm">The band is informed before the gig. TSC remains responsible for the agreed musician fees and handles payment recovery.</p><p className="mt-2 text-sm font-medium">{data?.noticeTimingConfirmed ? `${data.execution.warningHours} hours before the event date` : 'Notice timing awaiting confirmation — 48-hour preview shown below'}. Notices are not yet sending.</p></section>
+    </div>
+    {error && <p role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-4 text-red-800">{error}</p>}
+    {loading && <p role="status">Loading payment plan…</p>}
+    {data && <>
+      <section className="mb-6 rounded-xl border bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Ewan’s monthly PAYE tally</h2><button onClick={downloadPayroll} className="rounded border px-3 py-2 text-sm">Download payroll tally</button></div>
+        {!data.payroll.length ? <p className="mt-3 text-sm text-gray-500">No allocated Ewan gigs in this month.</p> : data.payroll.map(row => <div key={row.month} className="mt-4 grid gap-4 sm:grid-cols-4"><div><p className="text-sm text-gray-500">Completed gigs: gross fees</p><b>{money(row.earnedFeePence)}</b><p className="text-xs">{row.gigs} confirmed completed gigs</p></div><div><p className="text-sm text-gray-500">Travel expenses</p><b>{money(row.earnedExpensesPence)}</b></div><div><p className="text-sm text-gray-500">Future confirmed fees</p><b>{money(row.forecastFeePence)}</b></div><div><p className="text-sm text-gray-500">Allocations or fees to check</p><b>{row.needsReview}</b></div></div>)}
+      </section>
+      <section className="mb-6"><h2 className="mb-3 text-lg font-semibold">Planned musician payments</h2><div className="overflow-x-auto rounded-xl border"><table className="min-w-full text-left text-sm"><thead className="bg-gray-100"><tr>{['Gig date', 'Planned payment', 'Booking', 'Musician', 'Fee including travel', 'Status'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead><tbody>{data.payments.map(item => <tr key={item.key} className="border-t bg-white align-top"><td className="whitespace-nowrap p-3">{date(item.eventDate)}</td><td className="whitespace-nowrap p-3">{item.treatment === 'PAYE' ? 'Monthly payroll tally' : date(item.dueDate)}</td><td className="p-3">{item.bookingRef}</td><td className="p-3"><b>{item.name}</b><p className="text-xs text-gray-500">{item.roles.join(', ')}</p>{!item.clientPaid && <p className="mt-1 text-xs text-amber-800">Client balance unpaid — does not hold musician payment</p>}</td><td className="p-3">{money(item.amountPence)}</td><td className="max-w-sm p-3"><b>{states[item.state] || item.state}</b>{item.reasons.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-gray-600">{item.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}</td></tr>)}</tbody></table>{!data.payments.length && <p className="bg-white p-4 text-sm">No allocated musicians found for this month.</p>}</div></section>
+      <section><h2 className="mb-3 text-lg font-semibold">Band notice previews</h2><p className="mb-3 text-sm text-gray-500">These are previews for upcoming gigs with unpaid balances. No email has been sent by this page.</p>{!data.notices.length && <p className="text-sm">No unpaid upcoming gigs with confirmed musicians in this month.</p>}{data.notices.map(notice => <article key={notice.bookingId} className="mb-3 rounded-xl border bg-white p-4"><h3 className="font-semibold">{notice.subject}</h3><p className="mt-1 text-xs text-gray-500">Gig: {date(notice.eventDate)} · Recipients: {notice.recipients.map(recipient => recipient.name).join(', ')}</p><p className="mt-3 whitespace-pre-wrap text-sm">{notice.body}</p></article>)}</section>
+    </>}
+  </main>;
+}
