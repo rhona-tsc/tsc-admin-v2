@@ -47,6 +47,7 @@ import FinanceCorporationTaxForecast from "./pages/FinanceCorporationTaxForecast
 import StripeConnectReturn from "./pages/StripeConnectReturn";
 import FinanceCommandCentre from "./pages/FinanceCommandCentre";
 import MusicianPayments from "./pages/MusicianPayments";
+import BandPaymentTerms from './pages/BandPaymentTerms';
 import Noticeboard from "./pages/Noticeboard";
 import PaymentTracker from "./pages/PaymentTracker";
 import Automations from "./pages/Automations";
@@ -274,6 +275,7 @@ const App = () => {
         >
           <Routes>
             <Route path="/email-preferences" element={<EmailPreferences token={token} onProfileDeleted={handleLogout} />} />
+            <Route path="/payment-terms/:id" element={<RequireAuth><BandPaymentTerms /></RequireAuth>} />
             <Route path="/regular-deputies/details/:token" element={<RegularDeputyDetails />} />
             {/* PUBLIC ROUTES */}
             <Route
