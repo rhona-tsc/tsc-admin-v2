@@ -1,3 +1,4 @@
+import ActMusicianTransfer from "../components/ActMusicianTransfer";
 import ActVideoRevisionRequest from "../components/ActVideoRevisionRequest";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
@@ -29,6 +30,8 @@ export default function ActPreSubmissionsPage() {
   const [updatingSubmission, setUpdatingSubmission] = useState("");
   const [revisionAct, setRevisionAct] = useState(null);
   const [revisionsReady, setRevisionsReady] = useState(null);
+  const [transfersReady, setTransfersReady] = useState(null);
+  const [transferAct, setTransferAct] = useState(null);
   const modalRequest = useRef(0);
   const modalRef = useRef(null);
 
@@ -106,9 +109,16 @@ export default function ActPreSubmissionsPage() {
   useEffect(() => {
     fetchPendingActs();
     axios.get(`${backendUrl}/api/act-pre-submissions/video-revision-capabilities`, { headers: getHeaders(), withCredentials: true })
-      .then(response => setRevisionsReady(response.data?.videoRevisions === true)).catch(() => setRevisionsReady(false));
+      .then(response => { setRevisionsReady(response.data?.videoRevisions === true); setTransfersReady(response.data?.musicianTransfers === true); }).catch(() => { setRevisionsReady(false); setTransfersReady(false); });
   }, []);
 
+  const openTransfer = act => { closeModal(); setTransferAct(act); };
+  const transferred = (id, result) => {
+    setPendingActs(current => current.map(act => String(act._id) === String(id) ? { ...act, musicianTransfer: result.musicianTransfer } : act));
+    setTransferAct(null);
+    toast(<CustomToast type="success" message={`Musician profile checked: ${result.addedVideoCount} missing videos added. Submission details saved for review.`} />);
+  };
+  const transferButton = act => <button type="button" disabled={!transfersReady || Boolean(updatingSubmission)} onClick={() => openTransfer(act)} className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100 disabled:opacity-40">Check &amp; transfer to musician profile</button>;
   const requestVideo = act => { closeModal(); setRevisionAct(act); };
   const revisionSent = (id, videoRevision) => {
     setPendingActs(current => current.map(act => String(act._id) === String(id) ? { ...act, videoRevision } : act));
@@ -174,7 +184,7 @@ export default function ActPreSubmissionsPage() {
     </div>)}</div> : !loadError && !pendingActs.length ? <p className="rounded-xl border bg-white p-6 text-sm text-slate-600">No pending pre-submissions found.</p> : <div className="space-y-5">
       {pendingActs.map(act => <article key={act._id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={act.actName || "Act submission"}>
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
-          <div><h3 className="font-semibold text-slate-900">{act.actName || "Unnamed act"}</h3><p className="mt-1 text-xs text-slate-500">{contactEmail(act)}</p>{revisionBadge(act)}</div>
+          <div><h3 className="font-semibold text-slate-900">{act.actName || "Unnamed act"}</h3><p className="mt-1 text-xs text-slate-500">{contactEmail(act)}</p>{revisionBadge(act)}{act.musicianTransfer?.checkedAt && <p className="mt-2 text-xs font-semibold text-green-800">Checked &amp; saved to musician profile</p>}</div>
           <p className="text-xs text-slate-500">Submitted {createdDate(act)} · {submissionVideos(act).length} {submissionVideos(act).length === 1 ? "video" : "videos"}</p>
         </div>
         <div className={`grid gap-4 p-4 ${submissionVideos(act).length === 1 ? "md:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : ""}`}>
@@ -183,11 +193,12 @@ export default function ActPreSubmissionsPage() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => openModal(act._id)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Review details</button>{musicianPath(act) && <Link to={musicianPath(act)} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Musician profile<span className="sr-only"> (new tab)</span></Link>}</div>
-          <div className="flex flex-wrap items-center gap-2">{requestButton(act)}{actions(act._id)}</div>
+          <div className="flex flex-wrap items-center gap-2">{transferButton(act)}{requestButton(act)}{actions(act._id)}</div>
         </div>
       </article>)}
     </div>}
 
+    {transferAct && <ActMusicianTransfer act={transferAct} onClose={() => setTransferAct(null)} onSaved={transferred} />}
     {revisionAct && <ActVideoRevisionRequest act={revisionAct} onClose={() => setRevisionAct(null)} onSent={revisionSent} />}
     {isModalOpen && <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
       <section ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="act-review-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
@@ -211,7 +222,7 @@ export default function ActPreSubmissionsPage() {
         </div>
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-white px-4 py-3">
           <span className="text-xs text-slate-500">{selectedAct?.status === "pending" ? "Awaiting your decision" : selectedAct?.status || ""}</span>
-          <div className="flex flex-wrap items-center gap-2">{selectedAct && !modalLoading && !modalError && requestButton(selectedAct)}{actions(selectedId, modalLoading || Boolean(modalError) || !selectedAct || selectedAct.status !== "pending")}</div>
+          <div className="flex flex-wrap items-center gap-2">{selectedAct && !modalLoading && !modalError && <>{transferButton(selectedAct)}{requestButton(selectedAct)}</>}{actions(selectedId, modalLoading || Boolean(modalError) || !selectedAct || selectedAct.status !== "pending")}</div>
         </footer>
       </section>
     </div>}

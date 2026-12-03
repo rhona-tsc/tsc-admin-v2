@@ -1,3 +1,4 @@
+import ActSubmissionNotes from "../components/ActSubmissionNotes";
 import { cloudinaryImage } from "../utils/cloudinaryImage.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -805,6 +806,7 @@ const Musician = () => {
         </section>
       ) : null}
 
+      {reviewMode && <ActSubmissionNotes musicianId={musician?._id} />}
       {reviewMode ? (
         <section className={`${sectionCardClass} mb-8`}>
           <h2 className={sectionTitleClass}>Review all supplied videos</h2>
