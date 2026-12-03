@@ -1,3 +1,4 @@
+import ActVideoResubmission from "./pages/ActVideoResubmission";
 import React, { useEffect, useMemo, useState } from "react";
 import EmailPreferences from "./pages/EmailPreferences";
 import Navbar from "./components/Navbar";
@@ -274,6 +275,7 @@ const App = () => {
           }
         >
           <Routes>
+            <Route path="/act-video-resubmission" element={<ActVideoResubmission />} />
             <Route path="/email-preferences" element={<EmailPreferences token={token} onProfileDeleted={handleLogout} />} />
             <Route path="/payment-terms/:id" element={<RequireAuth><BandPaymentTerms /></RequireAuth>} />
             <Route path="/regular-deputies/details/:token" element={<RegularDeputyDetails />} />

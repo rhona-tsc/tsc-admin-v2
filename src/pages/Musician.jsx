@@ -274,6 +274,7 @@ const ReviewVideoGrid = ({ groups = [], onApprove, onRequest, busyKey = "", repl
             <div className="p-3 text-sm">
               <p className="font-medium">{video.title || `Video ${index + 1}`}</p>
               <p className="text-xs text-gray-500">{video.label}</p>
+              {video.moderationReason && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-amber-800">Review note: {video.moderationReason}</p>}
               {video.pending ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {playable ? (
