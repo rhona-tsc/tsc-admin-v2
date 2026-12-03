@@ -48,7 +48,7 @@ export default function OriginalsRoles({ token, projectId, roles = [], readOnly 
     {reservationReview && <OriginalsReservationAgreement token={token} projectId={projectId} {...reservationReview} onCancel={() => setReservationReview(null)} onSaved={() => { setSuccess(`Agreement accepted for your ${reservationReview.roleName} place. We will email when the recording reservation activates.`); setReservationReview(null); onChange?.(); }} />}
     <ul className="originals-role-grid mt-4">{sortRecordingProgress(roles).map(item => {
       const preferredPlace = preferredPlaces.find(place => place.roleName === item.name);
-      const held = futureReservations.find(reservation => reservation.state === 'waiting' && reservation.roleName === item.name);
+      const held = futureReservations.find(reservation => ['waiting', 'awaiting_agreement'].includes(reservation.state) && reservation.roleName === item.name);
       return <OriginalsRoleCard key={item.name} roleName={item.name}>
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-semibold"><OriginalsRoleStatusIcon role={item} />{item.name}</h3>
@@ -58,14 +58,14 @@ export default function OriginalsRoles({ token, projectId, roles = [], readOnly 
           {item.recordingOrder != null && <p className="mt-1 text-xs text-slate-500">Preferred recording order: {item.recordingOrder}</p>}
           <OriginalsRoleTiming role={item} readOnly={readOnly} />
           {canManage && !readOnly && <OriginalsReservedPlaces places={item.reservedPlaces} />}
-          {preferredPlace && <p className="mt-1 text-xs text-amber-800">Place held for {preferredPlace.assignedDisplayName || 'your preferred musician'} · {preferredPlace.agreementAcceptanceId ? 'waiting for the round to open' : 'awaiting their agreement'}</p>}
-          {(item.canReserveAhead || held) && <p className="mt-1 text-xs text-gray-500">{item.canReserveAhead && `${item.advanceCount || 0}/3 advance places reserved`}{held && <span className="block text-emerald-800">Your future place is held.</span>}</p>}
+          {preferredPlace && <p className="mt-1 text-xs text-amber-800">{preferredPlace.assignedDisplayName || 'Your preferred musician'} · {preferredPlace.agreementNeedsReview || !preferredPlace.agreementAcceptanceId ? 'awaiting current agreement — no place held' : 'advance place reserved'}</p>}
+          {(item.canReserveAhead || held) && <p className="mt-1 text-xs text-gray-500">{item.canReserveAhead && `${item.advanceCount || 0}/3 advance places reserved`}{held && <span className="block">{held.agreementNeedsReview ? 'Review the current agreement to request a place. No place is held until then.' : item.isCurrent ? 'Your agreement is accepted. Check the current round for your recording reservation.' : 'Your future place is held.'}</span>}</p>}
         </div>
         <div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
           {preferredPlace && !held && <button type="button" disabled={readOnly || busy} onClick={() => releaseAhead(preferredPlace)} className="text-left text-xs underline">Release preferred place</button>}
           {held ? <>
-            {held.agreementNeedsReview && <button type="button" disabled={readOnly || busy} onClick={() => renewAgreement(held)} className="text-left text-xs text-amber-800 underline">Review agreement before activation</button>}
-            <button type="button" disabled={readOnly || busy} onClick={() => releaseAhead(held)} className="text-left text-xs underline">Release advance reservation</button>
+            {held.agreementNeedsReview && <button type="button" disabled={readOnly || busy} onClick={() => renewAgreement(held)} className="text-left text-xs text-amber-800 underline">Review agreement and request a place</button>}
+            <button type="button" disabled={readOnly || busy} onClick={() => releaseAhead(held)} className="text-left text-xs underline">{held.agreementNeedsReview ? 'Withdraw interest' : 'Release advance reservation'}</button>
           </> : item.canReserveAhead && <button type="button" disabled={readOnly || busy || item.advancePlacesRemaining === 0} onClick={() => reserveAhead(item.name)} aria-label={`Reserve a future place for ${item.name}`} className="max-w-full rounded bg-black px-3 py-1.5 text-left text-sm text-white disabled:opacity-40">{item.advancePlacesRemaining === 0 ? 'Advance places full' : 'Reserve a future place'}</button>}
           {item.canRecommend && <button type="button" disabled={readOnly || busy} onClick={() => { setRole(item.name); setError(''); setSuccess(''); setChosen(''); }} aria-label={`Recommend someone for ${item.name}`} className="max-w-full rounded border bg-white px-3 py-1.5 text-left text-sm disabled:opacity-40">Recommend someone</button>}
         </div>

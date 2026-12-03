@@ -1,7 +1,7 @@
 import { formatOriginalsDeadline } from '../utils/originalsDeadlines';
 
 const publicSite = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://thesupremecollective.co.uk').replace(/\/+$/, '');
-const labels = { advance: 'Advance place reserved', awaiting_agreement: 'Awaiting agreement', recording: 'Recording', submitted: 'Submitted — awaiting review' };
+const labels = { advance: 'Advance place reserved', awaiting_agreement: 'Awaiting current agreement · no place held', recording: 'Recording', submitted: 'Submitted — awaiting review' };
 
 export default function OriginalsReservedPlaces({ places = [] }) {
   if (!places.length) return null;
