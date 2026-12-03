@@ -187,6 +187,7 @@ const ModerateDeputies = ({ token }) => {
       return new Set();
     }
   });
+  const [socialActionKey, setSocialActionKey] = useState("");
   const [profileVideoRequestKey, setProfileVideoRequestKey] = useState("");
   const [replacementRequestsEnabled, setReplacementRequestsEnabled] = useState(false);
   const [generatingBioId, setGeneratingBioId] = useState("");
@@ -209,8 +210,8 @@ const ModerateDeputies = ({ token }) => {
 
   const navigate = useNavigate();
 
-  const fetchQueue = useCallback(async () => {
-    setLoading(true);
+  const fetchQueue = useCallback(async (quiet = false) => {
+    if (quiet !== true) setLoading(true);
     try {
       const url = `${backendUrl}/api/moderation/deputies/review-queue?all=true`;
       const res = await axios.get(url, { headers: { token } });
@@ -222,6 +223,27 @@ const ModerateDeputies = ({ token }) => {
       setLoading(false);
     }
   }, [token]);
+
+  const socialHighlightAction = async (musician, post, action) => {
+    setSocialActionKey(String(post._id));
+    try {
+      await axios.post(`${backendUrl}/api/musician/moderation/deputy/${musician._id}/social-highlights/${post._id}/${action}`, {}, { headers: { token, Authorization: `Bearer ${token}` } });
+      toast(<CustomToast type="success" message={action === "import" ? "Video queued for import" : "Highlight approved for the profile"} />);
+      await fetchQueue(true);
+    } catch (err) {
+      toast(<CustomToast type="error" message={err.response?.data?.message || "Could not update this highlight"} />);
+    } finally { setSocialActionKey(""); }
+  };
+
+  const hasSocialImports = rows.some(musician => (musician.socialHighlightPostLinks || []).some(post =>
+    post.url && post.visible !== false && post.moderationStatus !== "rejected" &&
+    (["queued", "processing"].includes(post.importStatus) || (!post.importStatus && post.mediaType !== "video")),
+  ));
+  useEffect(() => {
+    if (!hasSocialImports) return;
+    const timer = setInterval(() => fetchQueue(true), 15000);
+    return () => clearInterval(timer);
+  }, [hasSocialImports, fetchQueue]);
 
   const fetchVideoSubmissions = useCallback(async () => {
     try {
@@ -568,9 +590,9 @@ const ModerateDeputies = ({ token }) => {
 
         const posts = (musician?.socialHighlightPostLinks || []).filter(
           (post) =>
-            post?.url &&
-            !post?.mediaUrl &&
-            post?.moderationStatus !== "rejected",
+            post?.url && post?.visible !== false &&
+            post?.moderationStatus !== "rejected" &&
+            (post?.moderationStatus !== "approved" || (post?.mediaType !== "video" && post?.importStatus)),
         );
 
         return { musician, videos, posts };
@@ -702,14 +724,21 @@ const ModerateDeputies = ({ token }) => {
                   {posts.map((post, index) => (
                     <div key={post?._id || `${post?.url}-${index}`} className="rounded-lg border border-pink-200 bg-pink-50 p-3">
                       <p className="text-sm font-semibold text-pink-950">{post?.title || `Social highlight ${index + 1}`}</p>
-                      <p className="mt-1 text-xs text-pink-800">{post.moderationStatus === "approved" ? "Approved highlight — image still needs saving" : "Instagram highlight awaiting approval"}</p>
+                      <p className="mt-1 text-xs text-pink-800">{post.moderationStatus === "approved" ? "Approved highlight" : "Social highlight awaiting approval"}</p>
+                      {post.mediaType === "video" && /^https:\/\/res\.cloudinary\.com\//.test(post.mediaUrl || "") && <video src={post.mediaUrl} poster={post.thumbnailUrl || undefined} controls playsInline preload="none" className="mt-3 max-h-64 w-full rounded bg-black" />}
+                      {post.importStatus && <p className="mt-2 text-xs font-semibold text-pink-900">{{ queued: "Queued for video import", processing: "Importing video…", ready: "Video imported — ready for review", needs_file: "Original file needed" }[post.importStatus]}</p>}
+                      {post.importError && <p className="mt-1 text-xs text-red-700">{post.importError}</p>}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {post.mediaType !== "video" && <button type="button" disabled={socialActionKey === String(post._id) || ["queued", "processing"].includes(post.importStatus)} onClick={() => socialHighlightAction(musician, post, "import")} className="rounded border bg-white px-3 py-2 text-xs disabled:opacity-50">{post.importStatus === "needs_file" ? "Retry video import" : "Import video"}</button>}
+                        {post.mediaType === "video" && post.moderationStatus !== "approved" && <button type="button" disabled={socialActionKey === String(post._id)} onClick={() => socialHighlightAction(musician, post, "approve")} className="rounded bg-green-700 px-3 py-2 text-xs text-white disabled:opacity-50">Approve highlight</button>}
+                      </div>
                       <a
                         href={post.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-2 block break-all text-xs text-blue-700 underline"
                       >
-                        Open Instagram post
+                        Open original post
                       </a>
                     </div>
                   ))}
