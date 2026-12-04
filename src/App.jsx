@@ -57,6 +57,7 @@ import OriginalProjects from "./pages/OriginalProjects";
 import MyOriginalProjects from "./pages/MyOriginalProjects";
 import ModerateOriginals from "./pages/ModerateOriginals";
 import OriginalProjectWorkspace from "./pages/OriginalProjectWorkspace";
+import OriginalsPublicPreview from './pages/OriginalsPublicPreview';
 import OriginalsReadiness from "./pages/OriginalsReadiness";
 import OriginalsOwnerAgreement from "./pages/OriginalsOwnerAgreement";
 import RegularDeputies from "./pages/RegularDeputies";
@@ -511,7 +512,7 @@ const App = () => {
 
             <Route
               path="/originals"
-              element={<RequireOriginalsAccess allowed={originalsAvailable}><OriginalProjects token={token} /></RequireOriginalsAccess>}
+              element={token ? <RequireOriginalsAccess allowed={originalsAvailable}><OriginalProjects token={token} /></RequireOriginalsAccess> : <OriginalsPublicPreview />}
             />
             <Route
               path="/originals/new"
@@ -528,7 +529,7 @@ const App = () => {
             />
             <Route
               path="/originals/:id"
-              element={<RequireOriginalsAccess allowed={originalsAvailable}><OriginalProjectWorkspace token={token} canModerate={isAdminAgent} /></RequireOriginalsAccess>}
+              element={token ? <RequireOriginalsAccess allowed={originalsAvailable}><OriginalProjectWorkspace token={token} canModerate={isAdminAgent} /></RequireOriginalsAccess> : <OriginalsPublicPreview />}
             />
 
             {originalsAvailable && isAdminAgent && (

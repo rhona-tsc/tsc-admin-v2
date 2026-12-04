@@ -19,7 +19,7 @@ const Login = ({
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [currentState, setCurrentState] = useState("Login");
+  const [currentState, setCurrentState] = useState(() => new URLSearchParams(location.search).get('mode') === 'signup' ? 'Sign Up' : 'Login');
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -188,10 +188,8 @@ const Login = ({
         onSubmit={onSubmitHandler}
         className="flex flex-col items-center w-full max-w-[560px] px-5 mx-auto gap-3 text-gray-800"
       >
-        <div className="inline-flex items-center gap-2 mb-2 mt-8 md:mt-10">
-                    <p className="prata-regular text-3xl">{currentState}</p>
-          <hr className="border-none h-[1.5px] w-8 bg-gray-800" />
-        </div>
+        <div className="mt-8 w-full text-center md:mt-10"><p className="text-xs font-semibold uppercase tracking-widest text-rose-700">The Supreme Collective</p><h1 className="mt-2 text-3xl font-semibold">Musician portal</h1><p className="mt-3 text-sm text-gray-600">Your space for original collaborations, gig opportunities and your musician profile.</p></div>
+        <div className="my-4 grid w-full grid-cols-2 gap-3" aria-label="Choose sign in or create an account"><button type="button" aria-pressed={currentState === 'Login'} onClick={() => { setCurrentState('Login'); setAuthError(''); }} className={`min-h-12 rounded border px-4 py-3 font-semibold ${currentState === 'Login' ? 'border-black bg-black text-white' : 'border-gray-300 bg-white'}`}>Sign in</button><button type="button" aria-pressed={currentState === 'Sign Up'} onClick={() => { setCurrentState('Sign Up'); setAuthError(''); }} className={`min-h-12 rounded border px-4 py-3 font-semibold ${currentState === 'Sign Up' ? 'border-black bg-black text-white' : 'border-rose-300 bg-rose-50 text-rose-900'}`}>Create an account</button></div>
 
         {currentState === "Sign Up" && (
           <>
@@ -254,20 +252,20 @@ const Login = ({
               onClick={() => { setCurrentState("Sign Up"); setAuthError(""); }}
               className="min-h-11"
             >
-              Create account
+              New to TSC? Create an account
             </button>
           ) : (
             <button type="button"
               onClick={() => { setCurrentState("Login"); setAuthError(""); }}
               className="min-h-11"
             >
-              Login Here
+              Already registered? Sign in
             </button>
           )}
         </div>
 
         <button type="submit" disabled={busy} className="bg-black text-white font-light px-8 py-3 mt-4 min-w-[160px] disabled:opacity-50">
-          {busy ? "Please wait…" : currentState === "Login" ? "Sign In" : "Sign Up"}
+          {busy ? "Please wait…" : currentState === "Login" ? "Sign in" : "Create my musician account"}
         </button>
       </form>
     </>
