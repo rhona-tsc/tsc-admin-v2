@@ -68,7 +68,7 @@ export default memo(function OriginalsProjectListening({ token, projectId, asset
       await originalsRequest(token, { method: 'post', url: `/projects/${projectId}/assets`, data: body });
       setReplacing(null); setReplacementFile(null);
       await onGuideReplaced?.();
-    } catch (failure) { setReplaceError(failure.response?.data?.message || 'Could not replace the guide. Your existing guide has been kept; please try again.'); }
+    } catch (failure) { setReplaceError(failure.response?.data?.message || 'Could not confirm the replacement. Refresh the project before trying again.'); }
     finally { setBusy(false); }
   };
   const removeGuide = async () => {
@@ -99,7 +99,7 @@ export default memo(function OriginalsProjectListening({ token, projectId, asset
     </ListeningPanel>)}
     {replacing && <OriginalsDialog title="Replace guide" busy={busy} onClose={() => setReplacing(null)}>
       <p className="break-words text-sm">Replacing <strong>{replacing.originalName}</strong></p>
-      <p className="mt-3 text-sm">Upload the new guide here. To leave room for a new keys recording, choose a vocals-only version. Keep the same zero/start point and song structure so it still lines up with the recorded parts.</p>
+      <p className="mt-3 text-sm">Upload the new guide here. To remove an instrument from a mixed guide, use a new export without that part. Keep the same zero/start point and song structure so it still lines up with the recorded parts.</p>
       <label className="mt-4 block text-sm font-semibold">New guide file<input aria-label="New guide file" type="file" disabled={busy} accept={['demo','video_submission'].includes(replacing.kind) ? 'audio/*,video/mp4,video/quicktime,.wav,.aiff,.aif,.flac,.m4a,.mov' : 'audio/*,.wav,.aiff,.aif,.flac,.m4a'} onChange={event => setReplacementFile(event.target.files?.[0] || null)} className="mt-2 block w-full rounded border p-2 text-sm" /></label>
       {replacing.kind !== 'voice_note' && <label className="mt-4 block text-sm">Request songwriting credit for this guide?<select aria-label="Songwriting credit for replacement guide" disabled={busy} value={replacementClaim} onChange={event => setReplacementClaim(event.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Choose Yes or No</option><option value="true">Yes — request songwriting credit</option><option value="false">No — no new songwriting request</option></select></label>}
       <p className="mt-3 text-xs text-gray-600">The current guide stays available until the replacement finishes uploading. It will then be replaced in the project and future recording mixes. The previous file is retained for administrator recovery. Existing songwriting claims are kept.</p>
