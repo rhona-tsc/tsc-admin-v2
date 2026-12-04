@@ -50,10 +50,27 @@ function ListeningPanel({ title, children }) {
   </details>;
 }
 
-export default memo(function OriginalsProjectListening({ token, assets, submissions, title, canManage = false, onGuideRemoved }) {
+export default memo(function OriginalsProjectListening({ token, projectId, assets, submissions, title, canManage = false, onGuideRemoved, onGuideReplaced }) {
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState('');
+  const [replacing, setReplacing] = useState(null);
+  const [replacementFile, setReplacementFile] = useState(null);
+  const [replacementClaim, setReplacementClaim] = useState('');
+  const [replaceError, setReplaceError] = useState('');
+  const replaceGuide = async () => {
+    if (!replacementFile || busy || (replacing.kind !== 'voice_note' && replacementClaim === '')) return;
+    setBusy(true); setReplaceError('');
+    try {
+      const body = new FormData();
+      body.append('file', replacementFile); body.append('kind', replacing.kind); body.append('replacesAssetId', String(replacing._id));
+      if (replacing.kind !== 'voice_note') body.append('songwritingClaim', replacementClaim);
+      await originalsRequest(token, { method: 'post', url: `/projects/${projectId}/assets`, data: body });
+      setReplacing(null); setReplacementFile(null);
+      await onGuideReplaced?.();
+    } catch (failure) { setReplaceError(failure.response?.data?.message || 'Could not replace the guide. Your existing guide has been kept; please try again.'); }
+    finally { setBusy(false); }
+  };
   const removeGuide = async () => {
     setBusy(true); setRemoveError('');
     try {
@@ -78,8 +95,17 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
       <p className="mt-2 break-words text-sm text-gray-600">{asset.originalName}</p>
       {asset.kind !== 'click_track' && <p className="mt-2 text-xs text-amber-800">Reference only — excluded from the final production. Selected audio guides can be included in private recording mixes.</p>}
       {asset.playbackRanges || asset.mimeType?.startsWith('audio/') ? <><OriginalsLayeredPlayer token={token} tracks={[asset]} title={title} /><EmbeddedReference token={token} asset={asset} showDownload hideName downloadOnly /></> : <EmbeddedReference token={token} asset={asset} showDownload />}
-      {canManage && !asset.reservationId && ['guide_track', 'demo', 'voice_note', 'video_submission'].includes(asset.kind) && <button type="button" onClick={() => { setRemoving(asset); setRemoveError(''); }} className="mt-3 text-sm text-red-700 underline">Remove guide</button>}
+      {canManage && !asset.reservationId && ['guide_track', 'demo', 'voice_note', 'video_submission'].includes(asset.kind) && <div className="mt-3 flex flex-wrap gap-4">{projectId && <button type="button" disabled={busy} onClick={() => { setReplacing(asset); setReplacementFile(null); setReplacementClaim(''); setReplaceError(''); }} className="text-sm font-semibold underline">Replace guide</button>}<button type="button" disabled={busy} onClick={() => { setRemoving(asset); setRemoveError(''); }} className="text-sm text-red-700 underline">Remove guide</button></div>}
     </ListeningPanel>)}
+    {replacing && <OriginalsDialog title="Replace guide" busy={busy} onClose={() => setReplacing(null)}>
+      <p className="break-words text-sm">Replacing <strong>{replacing.originalName}</strong></p>
+      <p className="mt-3 text-sm">Upload the new guide here. To leave room for a new keys recording, choose a vocals-only version. Keep the same zero/start point and song structure so it still lines up with the recorded parts.</p>
+      <label className="mt-4 block text-sm font-semibold">New guide file<input aria-label="New guide file" type="file" disabled={busy} accept={['demo','video_submission'].includes(replacing.kind) ? 'audio/*,video/mp4,video/quicktime,.wav,.aiff,.aif,.flac,.m4a,.mov' : 'audio/*,.wav,.aiff,.aif,.flac,.m4a'} onChange={event => setReplacementFile(event.target.files?.[0] || null)} className="mt-2 block w-full rounded border p-2 text-sm" /></label>
+      {replacing.kind !== 'voice_note' && <label className="mt-4 block text-sm">Request songwriting credit for this guide?<select aria-label="Songwriting credit for replacement guide" disabled={busy} value={replacementClaim} onChange={event => setReplacementClaim(event.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Choose Yes or No</option><option value="true">Yes — request songwriting credit</option><option value="false">No — no new songwriting request</option></select></label>}
+      <p className="mt-3 text-xs text-gray-600">The current guide stays available until the replacement finishes uploading. It will then be replaced in the project and future recording mixes. The previous file is retained for administrator recovery. Existing songwriting claims are kept.</p>
+      {replaceError && <p role="alert" className="mt-3 text-sm text-red-700">{replaceError}</p>}
+      <div className="mt-5 flex gap-3"><button type="button" disabled={busy || !replacementFile || (replacing.kind !== 'voice_note' && replacementClaim === '')} onClick={replaceGuide} className="rounded bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy ? 'Uploading replacement…' : 'Upload & replace guide'}</button><button type="button" disabled={busy} onClick={() => setReplacing(null)} className="rounded border px-4 py-2 text-sm">Cancel</button></div>
+    </OriginalsDialog>}
     {removing && <OriginalsDialog title="Remove guide recording?" busy={busy} onClose={() => setRemoving(null)}>
       <p className="break-words font-semibold">{removing.originalName}</p>
       {removing.kind === 'temporary_stem' && <p className="mt-3 text-sm text-amber-800">This temporary stem will also be removed from future working mixes and recording downloads.</p>}
