@@ -44,6 +44,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
   const [stemReviewQueue, setStemReviewQueue] = useState([]);
   const reviewStems = ids => { setStemReviewId(ids[0] || ""); setStemReviewQueue(ids.slice(1)); };
   const [nextRound, setNextRound] = useState({ type: "instrument", roleName: "" });
+  const [emailEligibleMusicians, setEmailEligibleMusicians] = useState(false);
   const [stagePrompt, setStagePrompt] = useState(null);
   const [stageError, setStageError] = useState("");
   const promptedRounds = React.useRef(new Set());
@@ -104,6 +105,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
   const showNextStage = useCallback(() => {
     if (!currentRound) return;
     promptedRounds.current.add(String(currentRound._id));
+    setEmailEligibleMusicians(false);
     setNextRound(data?.recordingPlan?.nextRound || { type: currentRound.type === "mix" ? "master" : remainingRoles.length ? "instrument" : "mix", roleName: remainingRoles[0]?.name || "" });
     setStageError(""); setStagePrompt({ fromRoundId: String(currentRound._id), label: currentRound.roleName || "foundation" });
   }, [currentRound, remainingRoles, data?.recordingPlan]);
@@ -204,11 +206,11 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
     if (busy || !stagePrompt) return;
     setBusy(true); setStageError("");
     try {
-      const { data: result } = await originalsRequest(token, { method: "post", url: `/projects/${id}/rounds`, data: { ...nextRound, fromRoundId: stagePrompt.fromRoundId } });
+      const { data: result } = await originalsRequest(token, { method: "post", url: `/projects/${id}/rounds`, data: { ...nextRound, emailEligibleMusicians: nextRound.type === 'instrument' && emailEligibleMusicians, fromRoundId: stagePrompt.fromRoundId } });
       await load();
       setStagePrompt(null);
       setInvitation({ musicianId: "", roleName: result.round.roleName, message: "" });
-      setInviteFeedback({ success: true, message: `${result.round.roleName} round is open. The previous round’s remaining places are closed; affected musicians will be emailed.` });
+      setInviteFeedback({ success: true, message: `${result.round.roleName} round is open. The previous round’s remaining places are closed; affected musicians will be emailed.${result.invitationEmails?.requested ? result.invitationEmails.pending ? ' Your invitation emails are being prepared.' : ` ${result.invitationEmails.totalQueued ?? result.invitationEmails.queued} invitation emails queued for eligible musicians.` : ''}` });
       setInviteLookupOpen(true);
     } catch (failure) { setStageError(failure.response?.data?.message || "Could not open the next round. Please try again."); }
     finally { setBusy(false); }
@@ -301,6 +303,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
         <label className="block text-sm font-medium">Next stage<select aria-label="Next stage" disabled={busy} value={nextRound.type} onChange={event => setNextRound(value => ({ ...value, type: event.target.value }))} className="mt-1 w-full rounded border p-2"><option value="instrument" disabled={!remainingRoles.length}>Next instrument</option><option value="mix">Competitive mixing</option><option value="master" disabled={!data.submissions.some(item => item.state === "accepted" && item.category === "mix")}>Competitive mastering</option></select></label>
         {nextRound.type === "instrument" && <label className="block text-sm font-medium">Instrument<select aria-label="Next instrument" disabled={busy} value={nextRound.roleName} onChange={event => setNextRound(value => ({ ...value, roleName: event.target.value }))} className="mt-1 w-full rounded border p-2"><option value="">Choose instrument</option>{remainingRoles.map(role => <option key={role.name}>{role.name}</option>)}</select></label>}
         <p className="text-xs text-gray-600">Future places already reserved for the chosen instrument will activate when eligible, and those musicians will be notified. Otherwise the new round’s clock starts with its first recording reservation.</p>
+        {nextRound.type === 'instrument' && nextRound.roleName && <div className="rounded-lg border p-3"><label className="flex items-start gap-2 text-sm font-medium"><input type="checkbox" checked={emailEligibleMusicians} disabled={busy} onChange={event => setEmailEligibleMusicians(event.target.checked)} className="mt-1" /><span>{/^(?:piano\s*\/\s*keys|keys|keyboard|piano)$/i.test(nextRound.roleName) ? 'Email eligible keyboardists' : `Email eligible musicians for ${nextRound.roleName}`}</span></label><p className="mt-2 text-xs text-gray-600">Send a project invitation to approved musicians who list this instrument and receive Originals opportunities. Includes the guide when available. People already recording this part or already emailed for this round are excluded. Unsubscribe preferences are respected.</p></div>}
         {stageError && <p role="alert" className="text-sm text-red-700">{stageError}</p>}
         <div className="flex flex-wrap gap-3"><button type="button" disabled={busy || (nextRound.type === "instrument" && !nextRound.roleName)} onClick={openRound} className="rounded bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Opening next round…" : "Open round & invite musicians"}</button><button type="button" disabled={busy} onClick={() => setStagePrompt(null)} className="rounded border px-4 py-2 text-sm">Not now</button></div>
       </div></OriginalsDialog>}
