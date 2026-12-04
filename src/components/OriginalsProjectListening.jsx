@@ -6,6 +6,7 @@ import OriginalsSectionLink from './OriginalsSectionLink';
 import OriginalsSubmittedBy from './OriginalsSubmittedBy';
 import OriginalsDialog from './OriginalsDialog';
 import OriginalsTrackDownloads from './OriginalsTrackDownloads';
+import { takeFileIds } from '../utils/originalsRecordingSelection';
 
 export function EmbeddedReference({ token, asset, showDownload = false, hideName = false, downloadOnly = false }) {
   const mediaRef = useRef(null);
@@ -63,7 +64,10 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
     finally { setBusy(false); }
   };
   const { references, projectTracks } = useMemo(() => originalProjectListening({ assets, submissions }), [assets, submissions]);
-  const productionTracks = useMemo(() => originalProjectListening({ assets, submissions, useListeningMixes: false }).projectTracks, [assets, submissions]);
+  const productionTracks = useMemo(() => {
+    const ids = new Set(submissions.filter(item => item.state === 'accepted' && item.category === 'contribution').flatMap(item => (item.takes || []).flatMap(takeFileIds)));
+    return assets.filter(asset => asset.state === 'active' && (ids.has(String(asset._id)) || (asset.kind === 'initial_stem' && asset.finalEligible !== false)));
+  }, [assets, submissions]);
   const recordingTracks = useMemo(() => originalRecordingTracks({ assets, submissions }, { includeGuideWithApproved: true }), [assets, submissions]);
   return <>
     <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">{projectTracks.some(track => track.kind === 'temporary_stem') ? 'Listen & download the working stems' : projectTracks.length ? 'Listen & download the approved stems' : 'Guidance for the project'}</h2>
@@ -89,6 +93,7 @@ export default memo(function OriginalsProjectListening({ token, assets, submissi
       <p className="my-3 text-sm text-gray-600">The latest audio guide and approved parts are selected together below. Adjust their volumes, or untick anything you do not need, then download the selected mix as one WAV. Keep its start point at zero in your recording software. The click is optional.</p>
       <OriginalsLayeredPlayer token={token} tracks={recordingTracks} initialSelectedIds={recordingTracks.filter(track => track.kind !== 'click_track').map(track => String(track._id))} title={title} />
       <OriginalsTrackDownloads token={token} tracks={productionTracks} />
+      <p className="mt-2 text-xs text-gray-500">Separate production tracks include the contribution’s other source versions. Only the owner’s chosen recording files are included in the backing player above.</p>
     </div>}
   </>;
 });
