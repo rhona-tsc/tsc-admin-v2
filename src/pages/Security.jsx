@@ -5,6 +5,7 @@ import { safeLoginReturnPath } from "../utils/loginReturnPath";
 import { backendUrl } from "../App";
 import { toast } from "react-toastify";
 import CustomToast from "../components/CustomToast";
+import MusicianBankDetails from '../components/MusicianBankDetails';
 
 const Field = ({ label, children }) => (
   <label className="block mb-4">
@@ -207,6 +208,7 @@ if (np !== cp) {
         Manage your sign-in email and password. For your safety, you may be asked to enter your
         current password to confirm changes.
       </p>
+      {['musician', 'deputy'].includes(userRole) && <MusicianBankDetails token={token} />}
 
       {/* Update Email */}
       <Section
