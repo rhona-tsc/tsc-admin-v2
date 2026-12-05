@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import ReactSignatureCanvas from "react-signature-canvas";
 import DepFiveAgreementCheckboxes from "./DepFiveAgreementCheckboxes";
+import MusicianBankDetails from './MusicianBankDetails';
 
 import { backendUrl } from "../App";
 
@@ -107,7 +108,6 @@ const DeputyStepSix = ({
   currentStep = 6,
   saveDeputyDraftBeforeStripe,
 }) => {
-  console.log("🟣 [DeputyStepSix] RENDER — formData:", formData);
   const sigCanvas = useRef(null);
 
   useEffect(() => {
@@ -432,24 +432,19 @@ const DeputyStepSix = ({
     <div>
       <h2 className="text-xl font-semibold mb-4">Payment Setup & Contract</h2>
 
+      {['musician', 'deputy'].includes(userRole) && (
+        <MusicianBankDetails token={getStoredAuthToken(authToken)} />
+      )}
+
       {stripeError ? (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {stripeError}
         </div>
       ) : null}
 
-      <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <h3 className="text-lg font-semibold mb-2">Preferred payout method</h3>
-        <p className="text-sm text-gray-700 mb-3">
-          Please connect your Stripe account for deputy payouts. This is the
-          preferred method and is what will be used for automatic payouts once a
-          job has been completed and released.
-        </p>
-        <p className="text-sm text-gray-600 mb-4">
-          Stripe will securely collect and verify the bank details needed for
-          payment. You only need to do this once, and it is generally better
-          than entering bank details manually here.
-        </p>
+      <details className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <summary className="cursor-pointer font-semibold">Stripe for independent deputy jobs</summary>
+        <p className="my-3 text-sm text-gray-700">Set up Stripe if a separately posted deputy job pays through Stripe.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -487,7 +482,7 @@ const DeputyStepSix = ({
             {stripeReturnMessage}
           </p>
         )}
-      </div>
+      </details>
 
       <div className="mb-6">
         <label className="block font-semibold mb-2">

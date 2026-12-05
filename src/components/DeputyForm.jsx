@@ -283,7 +283,6 @@ const DeputyForm = ({
       // IMPORTANT: basicInfo must arrive (your backend derives email from it)
       appendJSON("basicInfo", formData.basicInfo);
       appendJSON("address", formData.address);
-      appendJSON("bank_account", formData.bank_account);
       appendJSON("stripeConnect", formData.stripeConnect);
       appendJSON("academic_credentials", formData.academic_credentials);
       appendJSON("agreementCheckboxes", agreementCheckboxes);
@@ -795,12 +794,6 @@ const DeputyForm = ({
       },
     ],
     signature: [],
-    bank_account: {
-      sort_code: "",
-      account_number: "",
-      account_name: "",
-      account_type: "",
-    },
     stripeConnect: {
       accountId: "",
       onboardingComplete: false,
@@ -945,7 +938,6 @@ const DeputyForm = ({
           email: deputy.email,
         };
         const addressFromDb = deputy.address || {};
-        const bankFromDb = deputy.bank_account || {};
         const stripeConnectFromDb = deputy.stripeConnect || {};
         const safeArray = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
 
@@ -974,7 +966,6 @@ const DeputyForm = ({
           tagLine: deputy.tagLine ?? prev.tagLine,
           basicInfo: { ...prev.basicInfo, ...basicInfoFromDb },
           address: { ...prev.address, ...addressFromDb },
-          bank_account: { ...prev.bank_account, ...bankFromDb },
           stripeConnect: { ...prev.stripeConnect, ...stripeConnectFromDb },
           dateRegistered:
             deputy.dateRegistered || prev.dateRegistered || new Date(),
@@ -1057,7 +1048,7 @@ const DeputyForm = ({
             // written before the user leaves for Stripe, so restoring it after
             // the redirect can incorrectly replace a newly completed account
             // with the old "incomplete" values.
-            if (key === "stripeConnect") continue;
+            if (key === "stripeConnect" || key === "bank_account") continue;
 
             if (
               parsed[key] !== null &&
@@ -1075,11 +1066,6 @@ const DeputyForm = ({
               ) {
                 if (key === "address") {
                   merged[key] = { ...prev.address, ...parsed.address };
-                } else if (key === "bank_account") {
-                  merged[key] = {
-                    ...prev.bank_account,
-                    ...parsed.bank_account,
-                  };
                 } else {
                   merged[key] = { ...merged[key], ...parsed[key] };
                 }
