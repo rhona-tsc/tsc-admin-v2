@@ -2,7 +2,7 @@ import OriginalsRevisionControls from '../components/OriginalsRevisionControls';
 import OriginalsRoundAnnouncement from '../components/OriginalsRoundAnnouncement';
 import { originalActiveRecordingWindows } from '../utils/originalsRecordingWindows';
 import OriginalsRecordingFileSelection from '../components/OriginalsRecordingFileSelection';
-import { defaultRecordingFileIds, recordingSelectionTakes, takeFileIds } from '../utils/originalsRecordingSelection';
+import { defaultRecordingFileIds, recordingSelectionTakes, takeFileIds, originalReviewBackgroundTracks } from '../utils/originalsRecordingSelection';
 import OriginalsRenameProject from '../components/OriginalsRenameProject';
 import OriginalsRoleCard from '../components/OriginalsRoleCard';
 import OriginalsReviewDeadline from '../components/OriginalsReviewDeadline';
@@ -200,7 +200,7 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
     const takeAssetIds = new Set([String(item.outputAssetId || ''), ...(item.takes || []).flatMap(takeFileIds)]);
     const takes = item.state === 'accepted' ? recordingSelectionTakes(item) : (item.takes || []).filter(take => String(take._id) === String(value.selectedTakeId || item.takes?.[0]?._id));
     const selected = new Set(item.category === 'contribution' ? value.recordingAssetIds ?? item.recordingAssetIds?.map(String) ?? defaultRecordingFileIds(takes) : [String(item.outputAssetId)]);
-    return [...recordingTracks.filter(asset => !takeAssetIds.has(String(asset._id))), ...data.assets.filter(asset => asset.state === 'active' && selected.has(String(asset._id)))];
+    return [...originalReviewBackgroundTracks(item, recordingTracks, data.submissions).filter(asset => !takeAssetIds.has(String(asset._id))), ...data.assets.filter(asset => asset.state === 'active' && selected.has(String(asset._id)))];
   };
   const setRange = (submissionId, index, changes) => {
     const value = review[submissionId] || { selectionMode: "selected_ranges", ranges: [{ startSeconds: "", endSeconds: "", note: "" }], note: "" };
@@ -327,10 +327,11 @@ const OriginalProjectWorkspace = ({ token, canModerate = false }) => {
           const value = review[item._id] || { selectionMode: "whole_take", selectedTakeId: item.takes?.[0]?._id || "", ranges: [{ startSeconds: "", endSeconds: "", note: "" }], note: "" };
           return <article key={item._id} className="rounded-lg border p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><b>{item.roleName}</b><span className="ml-2 text-xs text-gray-500">Revision {item.revision || 1}</span><span className="ml-2 text-xs text-gray-500">{item.songwritingChoice.replaceAll("_", " ")}</span></div><span className="rounded bg-gray-100 px-2 py-1 text-xs capitalize">{item.state}</span></div>
-            <OriginalsTakePreviews token={token} takes={item.takes} assets={data.assets} backgroundTracks={recordingTracks} />
+            <OriginalsTakePreviews token={token} takes={item.takes} assets={data.assets} backgroundTracks={originalReviewBackgroundTracks(item, recordingTracks, data.submissions)} />
             {recordingTracks.some(track => ['guide_track', 'demo'].includes(track.kind)) && <p className="mb-3 text-sm text-gray-600">The guide is included below with the approved parts and this submission. Adjust its volume, or untick it to hear the musicians on their own.</p>}
             <OriginalsLayeredPlayer token={token} tracks={playerTracks(item)} title={data.project.title} onTimeChange={(seconds) => setReviewField(item._id, "cursorSeconds", seconds.toFixed(2))} />
             {item.takes?.some(take => take.wetStemAssetId) && <details className="mt-3 text-sm"><summary className="cursor-pointer">Optional effects versions — reference for the mix</summary><OriginalsLayeredPlayer token={token} tracks={data.assets.filter(asset => item.takes.some(take => String(take.wetStemAssetId) === String(asset._id)))} /></details>}
+            {item.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-600">{item.notes}</p>}
             <OriginalsRevisionControls token={token} submission={item} reservation={data.reservations.find(place => String(place._id) === String(item.reservationId))} currentRoundId={currentRound?._id} manager ownerId={data.project.ownerId} viewerId={data.viewerId} canModerate={canModerate} disabled={busy} onBusyChange={setBusy} onRefresh={load} />
             {item.previousVersions?.length > 0 && <details className="mt-3 rounded border p-3 text-sm"><summary className="cursor-pointer">Earlier submitted versions ({item.previousVersions.length})</summary>{item.previousVersions.map(version => <div key={version.revision} className="mt-2 border-t pt-2"><b>Revision {version.revision}</b><p>{version.takes?.map(take => take.label).join(", ") || "Production output"}</p>{version.notes && <p className="whitespace-pre-wrap">{version.notes}</p>}{version.revisionFeedback && <p className="mt-1 whitespace-pre-wrap text-gray-600">Revision feedback: {version.revisionFeedback}</p>}</div>)}</details>}
             {item.state === "submitted" ? <div className="mt-4 grid gap-3 md:grid-cols-2">
