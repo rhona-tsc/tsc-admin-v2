@@ -4,7 +4,7 @@ import axios from 'axios';
 import { backendUrl } from '../App';
 
 const key = 'band-salsa-latin-deputies';
-const endpoint = `${backendUrl}/api/deputy-recruitment/campaigns/${key}`;
+const endpoint = () => `${backendUrl}/api/deputy-recruitment/campaigns/${key}`;
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900';
 const errorMessage = e => e?.response?.data?.message || 'We could not connect. Please try again.';
 
@@ -14,7 +14,7 @@ export default function DeputyRecruitment({ firstName = '', lastName = '', email
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { axios.get(endpoint).then(r => setCampaign(r.data.campaign)).catch(e => setError(errorMessage(e))); }, []);
+  useEffect(() => { axios.get(endpoint()).then(r => setCampaign(r.data.campaign)).catch(e => setError(errorMessage(e))); }, []);
 
   const submit = async event => {
     event.preventDefault();
@@ -26,7 +26,7 @@ export default function DeputyRecruitment({ firstName = '', lastName = '', email
     const file = data.get('photo');
     if (!file?.size || file.size > 5 * 1024 * 1024) { setError('Upload a photo no larger than 5 MB.'); return; }
     setBusy(true); setError('');
-    try { const response = await axios.post(`${endpoint}/applications`, data); setSuccess(response.data.message); }
+    try { const response = await axios.post(`${endpoint()}/applications`, data); setSuccess(response.data.message); }
     catch(e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -68,11 +68,11 @@ export function DeputyRecruitmentReview({ token }) {
   const [notice, setNotice] = useState('');
   const headers = { Authorization: `Bearer ${token}`, token };
   useEffect(() => {
-    axios.get(`${endpoint}/applications`, { headers: { Authorization: `Bearer ${token}`, token } }).then(r => setApplications((r.data.applications || []).map(a => ({ ...a, savedStatus: a.status })))).catch(e => setError(errorMessage(e)));
+    axios.get(`${endpoint()}/applications`, { headers: { Authorization: `Bearer ${token}`, token } }).then(r => setApplications((r.data.applications || []).map(a => ({ ...a, savedStatus: a.status })))).catch(e => setError(errorMessage(e)));
   }, [token]);
   const save = async app => {
     setBusy(app._id); setError(''); setNotice('');
-    try { await axios.patch(`${endpoint}/applications/${app._id}`, { status: app.status, reviewNotes: app.reviewNotes }, { headers }); setApplications(list => list.map(a => a._id === app._id ? { ...a, savedStatus: app.status } : a)); setNotice(`Saved review for ${app.firstName} ${app.lastName}.`); }
+    try { await axios.patch(`${endpoint()}/applications/${app._id}`, { status: app.status, reviewNotes: app.reviewNotes }, { headers }); setApplications(list => list.map(a => a._id === app._id ? { ...a, savedStatus: app.status } : a)); setNotice(`Saved review for ${app.firstName} ${app.lastName}.`); }
     catch(e) { setError(errorMessage(e)); }
     finally { setBusy(''); }
   };
