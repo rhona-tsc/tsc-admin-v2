@@ -13,6 +13,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { jwtDecode } from "jwt-decode";
 import Moderate from "./pages/Moderate";
 import RegisterAsDeputy from "./pages/RegisterAsDeputy";
+import DeputyRecruitment, { DeputyRecruitmentReview } from "./pages/DeputyRecruitment";
 import EditAct2StepperForm from "./components/EditAct2StepperForm";
 import ModerateDeputies from "./pages/ModerateDeputies";
 import CreateBooking from "./pages/CreateBooking";
@@ -281,6 +282,8 @@ const App = () => {
             <Route path="/payment-terms/:id" element={<RequireAuth><BandPaymentTerms /></RequireAuth>} />
             <Route path="/regular-deputies/details/:token" element={<RegularDeputyDetails />} />
             {/* PUBLIC ROUTES */}
+            <Route path="/deputy-recruitment/band-salsa" element={<DeputyRecruitment firstName={firstName} lastName={lastName} email={email} phone={phone} />} />
+            <Route path="/deputy-recruitment/band-salsa/review" element={<RequireAuth><DeputyRecruitmentReview token={token} /></RequireAuth>} />
             <Route
               path="/login"
               element={
