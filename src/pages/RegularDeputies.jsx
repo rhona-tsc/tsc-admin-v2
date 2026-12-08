@@ -499,6 +499,14 @@ const RegularDeputies = ({ token }) => {
               <p className="mt-1 text-xs text-gray-600">The agreed order below is retained as the base order. Confirmed London car owners move ahead when one of the listed non-drivers is on the booking.</p>
             </div>
           ) : null}
+          {selectedAct.rosterPolicy?.paAllocation?.enabled && selectedAct.rosterPolicy.paAllocation.mode === "provider_first" ? (
+            <div className="mt-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm">
+              <strong>Allocation order: vocalist → PA provider → remaining players</strong>
+              <p className="mt-1">{selectedAct.rosterPolicy.paAllocation.note}</p>
+              <p className="mt-1">PA provider order: {(selectedAct.rosterPolicy.paAllocation.providers || []).map(entry => entry.person?.name).filter(Boolean).join(" → ")}.</p>
+              <p className="mt-1 text-xs text-gray-600">PA and sound engineering must be explicitly confirmed in the offer. A capability on a profile or an unanswered offer does not secure cover.</p>
+            </div>
+          ) : null}
           {(selectedAct.rosterPolicy?.exclusions || []).map((rule, index) => (
             <div
               key={rule._id || index}
@@ -540,7 +548,7 @@ const RegularDeputies = ({ token }) => {
           {selectedAct.rosterPolicy?.pendingMatches?.length ? (
             <details className="mt-3 rounded border border-amber-200 p-3 text-sm">
               <summary>
-                Names awaiting a confirmed profile match (
+                Deputies awaiting profile or location checks (
                 {selectedAct.rosterPolicy.pendingMatches.length})
               </summary>
               <ul className="mt-2 list-disc pl-5">
@@ -548,6 +556,7 @@ const RegularDeputies = ({ token }) => {
                   <li key={i}>
                     {p.name} — {p.role} (
                     {p.regions?.join(", ") || "all regions"})
+                    {p.reason ? ` — ${p.reason}` : ""}
                   </li>
                 ))}
               </ul>
