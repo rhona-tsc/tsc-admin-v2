@@ -5,6 +5,7 @@ import CustomToast from "../components/CustomToast";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { VideoSubmissionThumbnail, VideoThumbnailReview } from "../components/VideoSubmissionThumbnail";
+import VideoSubmissionPreview from "../components/VideoSubmissionPreview";
 
 const PILL = ({ status }) => {
   const normalized = String(status || "").toLowerCase();
@@ -774,7 +775,7 @@ const ModerateDeputies = ({ token }) => {
                 <div className="flex items-start justify-between gap-3"><div><b>{[musician.firstName, musician.lastName].filter(Boolean).join(" ") || "Musician"}</b><p className="text-xs text-gray-500">{item.suppliedTitle || item.originalName}</p><p className="text-xs font-semibold text-gray-700">{item.musicianRole || "Musician"}</p>{item.clientPriorityStatus ? <span className={`mt-2 inline-block rounded px-2 py-1 text-[10px] font-bold uppercase ${item.clientPriorityStatus === "presented" ? "bg-purple-100 text-purple-800" : "bg-blue-100 text-blue-800"}`}>{item.clientPriorityStatus === "presented" ? "Presented to client — priority" : "Active applicant — priority"}</span> : null}</div><span className="rounded bg-gray-100 px-2 py-1 text-xs">{String(item.status).replaceAll("_", " ")}</span></div>
                 <div className="mt-3 max-w-xs"><VideoSubmissionThumbnail musicianId={musician._id || item.musicianId?._id || item.musicianId} item={item} token={token} /></div>
                 <VideoThumbnailReview musicianId={musician._id || item.musicianId?._id || item.musicianId} item={item} token={token} onChanged={updated => setVideoSubmissions(previous => previous.map(video => video._id === updated._id ? { ...video, ...updated } : video))} />
-                {item.accessUrl ? <video className="mt-3 aspect-video w-full rounded bg-black" src={item.accessUrl} controls playsInline /> : null}
+                <VideoSubmissionPreview item={item} className="mt-3 aspect-video w-full rounded bg-black" />
                 <p className="mt-2 text-xs text-gray-700">{item.moderationReason}</p>
                 {item.moderationFlags?.length ? <ul className="mt-2 list-disc pl-5 text-xs text-red-700">{item.moderationFlags.map((flag, index) => <li key={`${flag.type}-${index}`}>{flag.label}: {flag.evidence}</li>)}</ul> : null}
                 <div className="mt-3 flex flex-wrap gap-2">

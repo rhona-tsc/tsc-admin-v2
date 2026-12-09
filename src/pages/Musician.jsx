@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { VideoSubmissionThumbnail, VideoThumbnailReview } from "../components/VideoSubmissionThumbnail";
+import VideoSubmissionPreview from "../components/VideoSubmissionPreview";
 
 const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || "").replace(/\/+$/, "");
 const PUBLIC_SITE_URL = (
@@ -826,14 +827,14 @@ const Musician = () => {
                 return (
                   <article key={submission._id} className="overflow-hidden rounded-xl border border-fuchsia-200 bg-white">
                     <div className="p-3"><VideoSubmissionThumbnail musicianId={musician._id} item={submission} /><VideoThumbnailReview musicianId={musician._id} item={submission} onChanged={updated => setDirectVideoSubmissions(previous => previous.map(video => video._id === updated._id ? { ...video, ...updated } : video))} /></div>
-                    {submission.accessUrl ? <video src={submission.accessUrl} controls playsInline className="aspect-video w-full bg-black" /> : null}
+                    <VideoSubmissionPreview item={submission} className="aspect-video w-full bg-black" />
                     <div className="p-3 text-sm">
                       <div className="flex items-start justify-between gap-3">
                         <div><p className="font-semibold">{submission.suppliedTitle || submission.originalName || "Direct upload"}</p><p className="text-xs text-gray-500">Direct {submission.category || "function"} video upload</p></div>
                         <span className="rounded-full bg-fuchsia-50 px-2 py-1 text-xs text-fuchsia-900">{String(submission.status || "").replaceAll("_", " ")}</span>
                       </div>
                       {submission.moderationReason ? <p className="mt-2 text-xs text-gray-600">{submission.moderationReason}</p> : null}
-                      {submission.youtubeUrl ? <a href={submission.youtubeUrl} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-blue-700 underline">{submission.youtubeUrl}</a> : null}
+                      {submission.status !== "published" && submission.youtubeUrl ? <a href={submission.youtubeUrl} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-blue-700 underline">{submission.youtubeUrl}</a> : null}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {submission.status !== "published" ? <button type="button" disabled={videoActionKey === key} onClick={() => refreshDirectVideo(submission)} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50">Refresh checks</button> : null}
                         {["manual_required", "ready_for_review"].includes(submission.status) ? <button type="button" disabled={videoActionKey === key} onClick={() => decideDirectVideo(submission, "approve")} className="rounded bg-green-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve and publish</button> : null}
