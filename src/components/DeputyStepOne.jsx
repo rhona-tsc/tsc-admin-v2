@@ -1179,6 +1179,7 @@ const DeputyStepOne = ({
 
         <Mp3Uploader
           label="Cover MP3s"
+          musician={formData}
           mp3s={coverMp3s}
           setMp3s={(updated) => {
             if (typeof updated === "function") {
@@ -1207,6 +1208,7 @@ const DeputyStepOne = ({
 
         <Mp3Uploader
           label="Original MP3s"
+          musician={formData}
           mp3s={originalMp3s}
           setMp3s={(updated) => {
             if (typeof updated === "function") {

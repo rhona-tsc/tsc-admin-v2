@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
+import { cleanAudioTitle } from '../utils/musicianAudioTitles.js';
 
-const Mp3Uploader = ({ label, mp3s, setMp3s }) => {
+const Mp3Uploader = ({ label, mp3s, setMp3s, musician = {} }) => {
   const inputRef = useRef();
   const uploadingSetRef = useRef(new Set()); // tracks `${name}-${size}`
   const [isUploading, setIsUploading] = useState(false);
@@ -73,7 +74,7 @@ const Mp3Uploader = ({ label, mp3s, setMp3s }) => {
           return [
             ...prev,
             {
-              title: file.name.replace(/\.mp3$/i, ""),
+              title: cleanAudioTitle(file.name, musician, {category: /original/i.test(label) ? 'original' : 'cover', index: prev.length}),
               url: data.secure_url,
               __fileKey: fileKey,
             },
@@ -128,6 +129,7 @@ const Mp3Uploader = ({ label, mp3s, setMp3s }) => {
       <p className="text-gray-600">
         {isUploading ? "Uploading your MP3s..." : "Drag & drop your MP3s here or click to upload"}
       </p>
+      <p className="mt-1 text-xs text-gray-500">Audio titles are tidied automatically to remove detected names and contact details.</p>
 
       {/* 🔄 Global Spinner */}
       {isUploading && (
@@ -147,6 +149,7 @@ const Mp3Uploader = ({ label, mp3s, setMp3s }) => {
               type="text"
               value={mp3.title}
               onChange={(e) => handleTitleChange(index, e.target.value)}
+              onBlur={(e) => handleTitleChange(index, cleanAudioTitle(e.target.value, musician, {category: /original/i.test(label) ? 'original' : 'cover', index}))}
               className="border px-2 py-1 w-full"
               onClick={(e) => e.stopPropagation()}
             />
